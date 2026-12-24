@@ -4,7 +4,6 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { auth, logOut, signInWithGoogle } from "@/lib/firebase";
 import {
-  batchImportToCloud,
   buildReportFromCloud,
   createCloudDay,
   createCloudMonthSummary,
@@ -17,13 +16,6 @@ import { formatDuration, localToday } from "@/lib/format";
 import type { DayLite, Report, SummaryLite } from "@/lib/dashboard";
 import type { NewDayState } from "@/app/actions";
 
-export type ImportResult = {
-  createdDays: number;
-  updatedDays: number;
-  createdSummaries: number;
-  updatedSummaries: number;
-};
-
 type CloudCtx = {
   user: User | null;
   authReady: boolean;
@@ -34,21 +26,12 @@ type CloudCtx = {
   preferences: Preferences;
   configured: boolean;
   report: Report;
-  seedDays: DayLite[];
-  seedSummaries: SummaryLite[];
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   savePreferences: (prefs: Preferences, markConfigured?: boolean) => Promise<NewDayState>;
   createDay: (formData: FormData) => Promise<NewDayState>;
   createMonthSummary: (formData: FormData) => Promise<NewDayState>;
-  importData: (
-    days: DayLite[],
-    summaries: SummaryLite[],
-    overwrite: boolean,
-    onProgress?: (done: number, total: number) => void,
-    seedPreferences?: Preferences,
-  ) => Promise<ImportResult>;
   exportBackup: () => void;
 };
 
@@ -114,17 +97,7 @@ function readHabitValues(formData: FormData, preferences: Preferences) {
   return values;
 }
 
-export function CloudDataProvider({
-  seedDays,
-  seedSummaries,
-  seedReport,
-  children,
-}: {
-  seedDays: DayLite[];
-  seedSummaries: SummaryLite[];
-  seedReport: Report;
-  children: ReactNode;
-}) {
+export function CloudDataProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
@@ -153,20 +126,27 @@ export function CloudDataProvider({
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-      if (nextUser) {
-        void loadForUser(nextUser.uid);
-      } else {
-        setDays([]);
-        setSummaries([]);
-        setPreferences(DEFAULT_PREFERENCES);
-        setConfigured(false);
-        setHasPrefsDoc(false);
-        setSyncError(null);
-      }
-    });
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (nextUser) => {
+        setUser(nextUser);
+        setAuthReady(true);
+        if (nextUser) {
+          void loadForUser(nextUser.uid);
+        } else {
+          setDays([]);
+          setSummaries([]);
+          setPreferences(DEFAULT_PREFERENCES);
+          setConfigured(false);
+          setHasPrefsDoc(false);
+          setSyncError(null);
+        }
+      },
+      (error) => {
+        setSyncError(error.message);
+        setAuthReady(true);
+      },
+    );
     return unsubscribe;
   }, [loadForUser]);
 
@@ -347,35 +327,6 @@ export function CloudDataProvider({
     [user, preferences, summaries],
   );
 
-  const importData = useCallback(
-    async (
-      incomingDays: DayLite[],
-      incomingSummaries: SummaryLite[],
-      overwrite: boolean,
-      onProgress?: (done: number, total: number) => void,
-      seedPreferences?: Preferences,
-    ): Promise<ImportResult> => {
-      if (!user) throw new Error("Entre com sua conta Google para importar.");
-      const existingDates = new Set(days.map((d) => d.date));
-      const existingKeys = new Set(summaries.map((s) => s.key));
-      const result = await batchImportToCloud(
-        user.uid,
-        incomingDays,
-        incomingSummaries,
-        existingDates,
-        existingKeys,
-        overwrite,
-        onProgress,
-      );
-      if (seedPreferences && !configured) {
-        await saveUserPreferences(user.uid, seedPreferences, true, hasPrefsDoc);
-      }
-      await loadForUser(user.uid);
-      return result;
-    },
-    [user, days, summaries, configured, hasPrefsDoc, loadForUser],
-  );
-
   const exportBackup = useCallback(() => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -392,10 +343,7 @@ export function CloudDataProvider({
     URL.revokeObjectURL(url);
   }, [preferences, days, summaries]);
 
-  const report = useMemo(
-    () => buildReportFromCloud(days, summaries, seedReport.ignored),
-    [days, summaries, seedReport.ignored],
-  );
+  const report = useMemo(() => buildReportFromCloud(days, summaries), [days, summaries]);
 
   const value = useMemo<CloudCtx>(
     () => ({
@@ -408,15 +356,12 @@ export function CloudDataProvider({
       preferences,
       configured,
       report,
-      seedDays,
-      seedSummaries,
       signIn,
       signOut: signOutUser,
       refresh,
       savePreferences: savePrefs,
       createDay,
       createMonthSummary,
-      importData,
       exportBackup,
     }),
     [
@@ -429,15 +374,12 @@ export function CloudDataProvider({
       preferences,
       configured,
       report,
-      seedDays,
-      seedSummaries,
       signIn,
       signOutUser,
       refresh,
       savePrefs,
       createDay,
       createMonthSummary,
-      importData,
       exportBackup,
     ],
   );

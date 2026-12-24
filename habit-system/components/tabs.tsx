@@ -510,7 +510,7 @@ function PastMetrics({ monthKey, today, days, summary }: { monthKey: string; tod
                     {KEYS.map(k => `${HABITS[k].label}: ${HABITS[k].format(habitAmount(summary, k))}`).join(" · ")}
                   </p>
                   <p className="font-mono text-xs text-faint">{summary.file}</p>
-                  <p className="text-xs text-muted">Para atualizar, importe um resumo novo na aba Dados.</p>
+                  <p className="text-xs text-muted">Este resumo já está salvo no banco.</p>
                   <Result state={monthState} />
                 </div>
               ) : (

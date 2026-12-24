@@ -1,13 +1,13 @@
 "use client";
 
 import { Onboarding } from "./onboarding";
-import { CloudAuthScreen, FirstTimeImportCard } from "./cloud-panels";
+import { CloudAuthScreen } from "./cloud-panels";
 import { CloudDataProvider, useCloud } from "./firebase-provider";
 import { PreferencesContext } from "./preferences-context";
-import { activeHabits, type Preferences } from "@/lib/preferences";
+import { activeHabits } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { buildDashboard, computeExtras, type DayLite, type Report, type SummaryLite } from "@/lib/dashboard";
+import { buildDashboard, computeExtras } from "@/lib/dashboard";
 import { CommitsSection, GithubProvider } from "./commits";
 import { OverlayProvider } from "./overlays";
 import { Achievements, Backstage, Fab, HabitSection, Journal } from "./sections";
@@ -58,20 +58,9 @@ function tabOf(hash: string): TabId {
   return SECTION_TAB[hash] ?? "hoje";
 }
 
-export default function DashboardView({
-  days,
-  summaries,
-  report,
-  today,
-}: {
-  settings: { preferences: Preferences; configured: boolean };
-  days: DayLite[];
-  summaries: SummaryLite[];
-  report: Report;
-  today: string;
-}) {
+export default function DashboardView({ today }: { today: string }) {
   return (
-    <CloudDataProvider seedDays={days} seedSummaries={summaries} seedReport={report}>
+    <CloudDataProvider>
       <DashboardShell today={today} />
     </CloudDataProvider>
   );
@@ -80,7 +69,6 @@ export default function DashboardView({
 function DashboardShell({ today }: { today: string }) {
   const { user, authReady, loadingData, days, summaries, preferences, configured, report, signOut, syncError } = useCloud();
   const [editing, setEditing] = useState(false);
-  const [skipSeed, setSkipSeed] = useState(false);
   const extras = useMemo(() => computeExtras(days, summaries), [days, summaries]);
   const all = useMemo(() => buildDashboard(days, extras, today, preferences), [days, extras, today, preferences]);
   const loggedDates = useMemo(() => new Set(days.map((d) => d.date)), [days]);
@@ -132,10 +120,6 @@ function DashboardShell({ today }: { today: string }) {
         </div>
       </main>
     );
-  }
-
-  if (!configured && days.length === 0 && summaries.length === 0 && !skipSeed) {
-    return <FirstTimeImportCard onStartEmpty={() => setSkipSeed(true)} />;
   }
 
   if (!configured || editing) {

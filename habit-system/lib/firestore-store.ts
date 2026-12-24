@@ -12,7 +12,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { handleFirestoreError, OperationType } from "./firestore-errors";
@@ -28,7 +27,6 @@ const MAX_FILE = 300;
 const MAX_WARNINGS = 20;
 const MAX_GROUPED = 31;
 const MAX_NUM = 10000000;
-const MAX_BATCH_OPS = 350;
 
 const clampStr = (s: unknown, max: number) => (typeof s === "string" ? s.slice(0, max) : "");
 const clampOptNum = (v: unknown, max = MAX_NUM): number | null => {
@@ -249,87 +247,6 @@ export async function deleteCloudDay(uid: string, date: string) {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
-}
-
-export async function batchImportToCloud(
-  uid: string,
-  days: DayLite[],
-  summaries: SummaryLite[],
-  existingDayDates: Set<string>,
-  existingSummaryKeys: Set<string>,
-  overwriteExisting: boolean,
-  onProgress?: (done: number, total: number) => void,
-): Promise<{ createdDays: number; updatedDays: number; createdSummaries: number; updatedSummaries: number }> {
-  const ops: { kind: "day" | "summary"; isUpdate: boolean; item: DayLite | SummaryLite }[] = [];
-  for (const d of days) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) continue;
-    const exists = existingDayDates.has(d.date);
-    if (exists && !overwriteExisting) continue;
-    ops.push({ kind: "day", isUpdate: exists, item: d });
-  }
-  for (const s of summaries) {
-    if (!/^\d{4}-\d{2}$/.test(s.key)) continue;
-    const exists = existingSummaryKeys.has(s.key);
-    if (exists && !overwriteExisting) continue;
-    ops.push({ kind: "summary", isUpdate: exists, item: s });
-  }
-
-  let createdDays = 0;
-  let updatedDays = 0;
-  let createdSummaries = 0;
-  let updatedSummaries = 0;
-  const total = ops.length;
-  onProgress?.(0, total);
-
-  for (let i = 0; i < ops.length; i += MAX_BATCH_OPS) {
-    const chunk = ops.slice(i, i + MAX_BATCH_OPS);
-    const batch = writeBatch(db);
-    for (const op of chunk) {
-      if (op.kind === "day") {
-        const d = op.item as DayLite;
-        const ref = doc(db, `users/${uid}/days/${d.date}`);
-        const fields = sanitizeDayFields(d);
-        if (op.isUpdate) {
-          batch.update(ref, { ...fields, updatedAt: serverTimestamp() });
-          updatedDays++;
-        } else {
-          batch.set(ref, {
-            ownerId: uid,
-            date: d.date,
-            ...fields,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          createdDays++;
-        }
-      } else {
-        const s = op.item as SummaryLite;
-        const ref = doc(db, `users/${uid}/monthSummaries/${s.key}`);
-        const fields = sanitizeSummaryFields(s);
-        if (op.isUpdate) {
-          batch.update(ref, { ...fields, updatedAt: serverTimestamp() });
-          updatedSummaries++;
-        } else {
-          batch.set(ref, {
-            ownerId: uid,
-            key: s.key,
-            ...fields,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          createdSummaries++;
-        }
-      }
-    }
-    try {
-      await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
-    }
-    onProgress?.(Math.min(i + chunk.length, total), total);
-  }
-
-  return { createdDays, updatedDays, createdSummaries, updatedSummaries };
 }
 
 export function buildReportFromCloud(days: DayLite[], summaries: SummaryLite[], fallbackIgnored: string[] = []): Report {

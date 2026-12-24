@@ -9,7 +9,7 @@ import { useDeferredValue, useMemo, useRef, useState } from "react";
 import type { Dashboard, HabitKey, HabitStats, Report, SummaryLite } from "@/lib/dashboard";
 import { brDate, formatDuration, formatHours, longDate, monthName } from "@/lib/format";
 import { AreaChart, BarChart, Heatmap } from "./charts";
-import { LocalImportPanel } from "./cloud-panels";
+import { BackupPanel } from "./cloud-panels";
 import { useOverlays } from "./overlays";
 import { Card, CountUp, EASE, Legend, Reveal, Ring, Section } from "./ui";
 
@@ -687,7 +687,7 @@ export function Journal({ data }: { data: Dashboard }) {
 
 export function Backstage({ data, report: r, summaries }: { data: Dashboard; report: Report; summaries: SummaryLite[] }) {
   return (
-    <Section id="bastidores" eyebrow="Bastidores" title="Nada ficou para trás" subtitle={`Sincronizado com ${r.root}. Seus arquivos originais nunca são alterados.`}>
+    <Section id="bastidores" eyebrow="Bastidores" title="Seus dados no banco" subtitle={`Sincronizado com ${r.root}.`}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { l: "origens salvas", v: r.files },
@@ -701,7 +701,7 @@ export function Backstage({ data, report: r, summaries }: { data: Dashboard; rep
           </Card>
         ))}
       </div>
-      <LocalImportPanel />
+      <BackupPanel />
       <Reveal className="mt-4">
         <details className="group rounded-3xl border border-border bg-card">
           <summary className="cursor-pointer list-none p-5 text-sm">
