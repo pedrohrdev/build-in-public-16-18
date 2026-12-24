@@ -9,6 +9,7 @@ import { useDeferredValue, useMemo, useRef, useState } from "react";
 import type { Dashboard, HabitKey, HabitStats, Report, SummaryLite } from "@/lib/dashboard";
 import { brDate, formatDuration, formatHours, longDate, monthName } from "@/lib/format";
 import { AreaChart, BarChart, Heatmap } from "./charts";
+import { LocalImportPanel } from "./cloud-panels";
 import { useOverlays } from "./overlays";
 import { Card, CountUp, EASE, Legend, Reveal, Ring, Section } from "./ui";
 
@@ -686,13 +687,13 @@ export function Journal({ data }: { data: Dashboard }) {
 
 export function Backstage({ data, report: r, summaries }: { data: Dashboard; report: Report; summaries: SummaryLite[] }) {
   return (
-    <Section id="bastidores" eyebrow="Bastidores" title="Nada ficou para trás" subtitle={`Lido direto de ${r.root}. Os arquivos originais nunca são alterados.`}>
+    <Section id="bastidores" eyebrow="Bastidores" title="Nada ficou para trás" subtitle={`Sincronizado com ${r.root}. Seus arquivos originais nunca são alterados.`}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          { l: "arquivos lidos", v: r.files },
-          { l: "dias gerados", v: data.overall.loggedDays },
+          { l: "origens salvas", v: r.files },
+          { l: "dias no banco", v: data.overall.loggedDays },
           { l: "datas duplicadas", v: r.duplicates.length },
-          { l: "dias sem arquivo", v: r.missing.length },
+          { l: "dias sem registro", v: r.missing.length },
         ].map((s, i) => (
           <Card key={s.l} delay={i * 0.05}>
             <div className="text-3xl font-semibold"><CountUp value={s.v} /></div>
@@ -700,6 +701,7 @@ export function Backstage({ data, report: r, summaries }: { data: Dashboard; rep
           </Card>
         ))}
       </div>
+      <LocalImportPanel />
       <Reveal className="mt-4">
         <details className="group rounded-3xl border border-border bg-card">
           <summary className="cursor-pointer list-none p-5 text-sm">

@@ -1,19 +1,34 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { savePreferences } from "@/app/actions";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCloud } from "./firebase-provider";
 import { activeHabits, type Preferences, type Habit } from "@/lib/preferences";
 import { input } from "./overlays";
+import type { NewDayState } from "@/app/actions";
 
 export function Onboarding({ initial, editing = false, onClose }: { initial: Preferences; editing?: boolean; onClose?: () => void }) {
+  const { savePreferences } = useCloud();
   const [draft, setDraft] = useState(initial);
   const [step, setStep] = useState(0);
   const [label, setLabel] = useState("");
   const [unit, setUnit] = useState<Habit["unit"]>("min");
   const [error, setError] = useState("");
-  const [state, action, pending] = useActionState(savePreferences, null);
+  const [state, setState] = useState<NewDayState>(null);
+  const [pending, setPending] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
   useEffect(() => { if (state?.ok) onClose?.(); }, [state, onClose]);
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (step < 2) { next(); return; }
+    setPending(true);
+    setError("");
+    try {
+      const res = await savePreferences(draft, true);
+      setState(res);
+    } finally {
+      setPending(false);
+    }
+  }
   const selected = activeHabits(draft);
   function next() {
     if (step === 1 && !selected.length) { setError("Escolha pelo menos um hábito."); return; }
@@ -35,7 +50,7 @@ export function Onboarding({ initial, editing = false, onClose }: { initial: Pre
       <ol aria-label="Etapas da configuração" className="mb-8 flex gap-2 text-xs">
         {["Você", "Hábitos", "Pronto"].map((name, i) => <li key={name} aria-current={i === step ? "step" : undefined} className={`flex-1 rounded-xl border px-3 py-2 ${i === step ? "border-accent text-foreground" : "border-border text-muted"}`}>{i + 1}. {name}</li>)}
       </ol>
-      <form action={action} onSubmit={e => { if (step < 2) { e.preventDefault(); next(); } }} className="rounded-3xl border border-border bg-card p-5 md:p-8">
+      <form onSubmit={handleSubmit} className="rounded-3xl border border-border bg-card p-5 md:p-8">
         <input type="hidden" name="preferences" value={JSON.stringify(draft)} />
         <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold tracking-tight outline-none">{step === 0 ? "Uma rotina com a sua cara" : step === 1 ? "O que você quer acompanhar?" : "Tudo pronto para começar"}</h1>
         {step === 0 && <div className="mt-6 space-y-5">

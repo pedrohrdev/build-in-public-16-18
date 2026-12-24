@@ -3,8 +3,9 @@
 import { useHabits, usePreferences } from "./preferences-context";
 import { fieldName, habitAmount } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
-import { createContext, useActionState, useContext, useEffect, useState, type ReactNode } from "react";
-import { createDay, type NewDayState } from "@/app/actions";
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import type { NewDayState } from "@/app/actions";
+import { useCloud } from "./firebase-provider";
 import type { DayLite } from "@/lib/dashboard";
 import { brDate, longDate } from "@/lib/format";
 import { DayCommits } from "./commits";
@@ -196,7 +197,20 @@ export const input =
   "w-full rounded-xl border border-border bg-card-2 px-3 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-4 focus:ring-[var(--glow)]";
 
 function NewDayDrawer({ today, onClose }: { today: string; onClose: () => void }) {
-  const [state, action, pending] = useActionState<NewDayState, FormData>(createDay, null);
+  const { createDay } = useCloud();
+  const [state, setState] = useState<NewDayState>(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    try {
+      const res = await createDay(new FormData(e.currentTarget));
+      setState(res);
+    } finally {
+      setPending(false);
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -217,7 +231,7 @@ function NewDayDrawer({ today, onClose }: { today: string; onClose: () => void }
         <div className="mb-6 flex items-start justify-between">
           <div>
             <h3 className="text-2xl font-semibold">Registrar dia</h3>
-            <p className="mt-1 text-sm text-muted">Cria o .md no formato de sempre. Nunca sobrescreve um dia existente.</p>
+            <p className="mt-1 text-sm text-muted">Salva direto no Firebase Firestore. Nunca sobrescreve um dia existente.</p>
           </div>
           <button onClick={onClose} className="rounded-full px-2 py-1 text-muted hover:bg-card-2">✕</button>
         </div>
@@ -236,7 +250,7 @@ function NewDayDrawer({ today, onClose }: { today: string; onClose: () => void }
               </button>
             </motion.div>
           ) : (
-            <motion.form key="form" action={action} className="space-y-4" exit={{ opacity: 0, y: -10 }}>
+            <motion.form key="form" onSubmit={handleSubmit} className="space-y-4" exit={{ opacity: 0, y: -10 }}>
               <DayFields defaultDate={today} max={today} />
               <motion.button
                 whileTap={{ scale: 0.97 }}

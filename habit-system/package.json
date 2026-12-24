@@ -5,9 +5,9 @@
   "scripts": {
     "setup:windows": "node scripts/setup-windows.mjs",
     "test": "node --no-warnings tests/preferences.test.ts",
-    "dev": "next dev -p 3618",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
-    "start": "next start -p 3618",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "eslint",
     "relatorio": "node --no-warnings scripts/relatorio.ts"
   },

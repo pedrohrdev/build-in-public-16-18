@@ -1,0 +1,450 @@
+"use client";
+
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { auth, logOut, signInWithGoogle } from "@/lib/firebase";
+import {
+  batchImportToCloud,
+  buildReportFromCloud,
+  createCloudDay,
+  createCloudMonthSummary,
+  loadUserData,
+  saveUserPreferences,
+} from "@/lib/firestore-store";
+import { formatDayMarkdown, formatSummaryMarkdown, parseDuration } from "@/lib/log-parser";
+import { activeHabits, DEFAULT_PREFERENCES, fieldName, validatePreferences, type Preferences } from "@/lib/preferences";
+import { formatDuration, localToday } from "@/lib/format";
+import type { DayLite, Report, SummaryLite } from "@/lib/dashboard";
+import type { NewDayState } from "@/app/actions";
+
+export type ImportResult = {
+  createdDays: number;
+  updatedDays: number;
+  createdSummaries: number;
+  updatedSummaries: number;
+};
+
+type CloudCtx = {
+  user: User | null;
+  authReady: boolean;
+  loadingData: boolean;
+  syncError: string | null;
+  days: DayLite[];
+  summaries: SummaryLite[];
+  preferences: Preferences;
+  configured: boolean;
+  report: Report;
+  seedDays: DayLite[];
+  seedSummaries: SummaryLite[];
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
+  refresh: () => Promise<void>;
+  savePreferences: (prefs: Preferences, markConfigured?: boolean) => Promise<NewDayState>;
+  createDay: (formData: FormData) => Promise<NewDayState>;
+  createMonthSummary: (formData: FormData) => Promise<NewDayState>;
+  importData: (
+    days: DayLite[],
+    summaries: SummaryLite[],
+    overwrite: boolean,
+    onProgress?: (done: number, total: number) => void,
+    seedPreferences?: Preferences,
+  ) => Promise<ImportResult>;
+  exportBackup: () => void;
+};
+
+const CloudContext = createContext<CloudCtx | null>(null);
+
+export function useCloud() {
+  const ctx = useContext(CloudContext);
+  if (!ctx) throw new Error("useCloud precisa estar dentro de CloudDataProvider");
+  return ctx;
+}
+
+class CloudErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    let detail = this.state.error.message;
+    try {
+      const parsed = JSON.parse(detail) as { error?: string; operationType?: string; path?: string };
+      if (parsed.error) detail = `${parsed.error} (${parsed.operationType ?? "op"} em ${parsed.path ?? "—"})`;
+    } catch {
+      // plain error message
+    }
+    return (
+      <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6 text-center">
+        <div className="rounded-3xl border border-border bg-card p-8">
+          <h1 className="text-2xl font-semibold">Ops, erro ao acessar o banco</h1>
+          <p className="mt-3 text-sm text-muted">{detail}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-6 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink"
+          >
+            Recarregar página
+          </button>
+        </div>
+      </main>
+    );
+  }
+}
+
+function readHabitValues(formData: FormData, preferences: Preferences) {
+  const values: Record<string, number> = {};
+  for (const h of activeHabits(preferences)) {
+    const raw = String(formData.get(fieldName(h.id)) ?? "").trim();
+    if (!raw) continue;
+    const value = h.unit === "min" ? parseDuration(raw) : Number(raw);
+    if (
+      value == null ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 10000000 ||
+      (h.unit !== "min" && !Number.isInteger(value)) ||
+      raw.startsWith("-")
+    ) {
+      throw new Error(
+        `Valor inválido para ${h.label}. Use ${h.unit === "min" ? "2h30 ou 45min" : "um número inteiro maior ou igual a zero"}.`,
+      );
+    }
+    values[h.id] = value;
+  }
+  return values;
+}
+
+export function CloudDataProvider({
+  seedDays,
+  seedSummaries,
+  seedReport,
+  children,
+}: {
+  seedDays: DayLite[];
+  seedSummaries: SummaryLite[];
+  seedReport: Report;
+  children: ReactNode;
+}) {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [loadingData, setLoadingData] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [days, setDays] = useState<DayLite[]>([]);
+  const [summaries, setSummaries] = useState<SummaryLite[]>([]);
+  const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
+  const [configured, setConfigured] = useState(false);
+  const [hasPrefsDoc, setHasPrefsDoc] = useState(false);
+
+  const loadForUser = useCallback(async (uid: string) => {
+    setLoadingData(true);
+    setSyncError(null);
+    try {
+      const data = await loadUserData(uid);
+      setDays(data.days);
+      setSummaries(data.summaries);
+      setPreferences(data.preferences);
+      setConfigured(data.configured);
+      setHasPrefsDoc(data.hasPrefsDoc);
+    } catch (error) {
+      setSyncError(error instanceof Error ? error.message : "Não foi possível carregar os dados do banco.");
+    } finally {
+      setLoadingData(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (nextUser) {
+        void loadForUser(nextUser.uid);
+      } else {
+        setDays([]);
+        setSummaries([]);
+        setPreferences(DEFAULT_PREFERENCES);
+        setConfigured(false);
+        setHasPrefsDoc(false);
+        setSyncError(null);
+      }
+    });
+    return unsubscribe;
+  }, [loadForUser]);
+
+  const signIn = useCallback(async () => {
+    setSyncError(null);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "Falha ao entrar com Google.";
+      if (!msg.includes("popup-closed-by-user")) setSyncError(msg);
+    }
+  }, []);
+
+  const signOutUser = useCallback(async () => {
+    await logOut();
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    await loadForUser(user.uid);
+  }, [user, loadForUser]);
+
+  const savePrefs = useCallback(
+    async (incomingPrefs: Preferences, markConfigured = true): Promise<NewDayState> => {
+      if (!user) return { ok: false, message: "Entre com sua conta Google para salvar." };
+      try {
+        const next = validatePreferences(incomingPrefs);
+        for (const old of preferences.habits) {
+          const updated = next.habits.find((h) => h.id === old.id);
+          if (!updated) next.habits.push({ ...old, enabled: false });
+          else if (updated.unit !== old.unit) {
+            throw new Error("A unidade de um hábito existente não pode ser alterada. Crie outro hábito.");
+          }
+        }
+        await saveUserPreferences(user.uid, next, markConfigured, hasPrefsDoc);
+        setPreferences(next);
+        setConfigured(markConfigured);
+        setHasPrefsDoc(true);
+        return { ok: true, message: "Preferências salvas no banco." };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "Não foi possível salvar." };
+      }
+    },
+    [user, preferences, hasPrefsDoc],
+  );
+
+  const createDay = useCallback(
+    async (formData: FormData): Promise<NewDayState> => {
+      if (!user) return { ok: false, message: "Entre com sua conta Google para registrar." };
+      let values: Record<string, number>;
+      try {
+        values = readHabitValues(formData, preferences);
+      } catch (error) {
+        return { ok: false, message: (error as Error).message };
+      }
+      const custom = Object.fromEntries(Object.entries(values).filter(([id]) => id.startsWith("custom-")));
+      const date = String(formData.get("date") ?? "");
+      const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!match) return { ok: false, message: "Data inválida." };
+      const [, y, m, d] = match;
+      const today = localToday();
+      if (date > today) return { ok: false, message: "Não dá para registrar um dia que ainda não chegou." };
+
+      const existing = days.find((item) => item.date === date);
+      if (existing) {
+        return { ok: false, message: `Já existe registro para ${d}/${m}/${y}. Nada foi alterado.` };
+      }
+
+      const last = days[days.length - 1];
+      const retroactive = !!last && date < last.date;
+      const previous = [...days].reverse().find((item) => item.date < date && item.dayNumber != null);
+      const dayNumber = retroactive ? null : (previous?.dayNumber ?? 0) + 1;
+
+      const prog = values.programming ?? null;
+      const eng = values.english ?? null;
+      const pages = values.reading ?? null;
+      const learned = String(formData.get("learned") ?? "").trim();
+      const notes = String(formData.get("notes") ?? "").trim();
+      const total = activeHabits(preferences)
+        .filter((h) => h.unit === "min")
+        .reduce((sum, h) => sum + (values[h.id] ?? 0), 0);
+
+      const monthDays = days.filter((item) => item.date.startsWith(`${y}-${m}`) && item.date < date);
+      const monthTotals: Record<string, number> = {};
+      for (const h of activeHabits(preferences)) {
+        const base =
+          h.id === "programming"
+            ? monthDays.reduce((a, x) => a + (x.prog ?? 0), 0)
+            : h.id === "english"
+              ? monthDays.reduce((a, x) => a + (x.eng ?? 0), 0)
+              : h.id === "reading"
+                ? monthDays.reduce((a, x) => a + (x.pages ?? 0), 0)
+                : monthDays.reduce((a, x) => a + (x.custom?.[h.id] ?? 0), 0);
+        monthTotals[h.id] = base + (values[h.id] ?? 0);
+      }
+
+      const raw = formatDayMarkdown(date, dayNumber, values, custom, learned, notes, preferences, monthTotals);
+      const newDay: DayLite = {
+        date,
+        dayNumber,
+        prog,
+        eng,
+        pages,
+        minutes: total,
+        score: null,
+        studied: total > 0 || (pages ?? 0) > 0 || Object.values(custom).some((v) => v > 0),
+        study: "",
+        learned,
+        notes,
+        raw,
+        file: `firestore/${y}-${m}/${d}-${m}-${y}.md`,
+        warnings: [],
+        groupedWith: [],
+        custom,
+      };
+
+      try {
+        await createCloudDay(user.uid, newDay);
+        setDays((prev) => [...prev, newDay].sort((a, b) => a.date.localeCompare(b.date)));
+        return {
+          ok: true,
+          message:
+            dayNumber != null
+              ? `Day ${dayNumber} salvo na nuvem (${formatDuration(total)} de estudo).`
+              : `${d}/${m}/${y} salvo como registro retroativo (${formatDuration(total)}).`,
+          file: newDay.file,
+        };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "Erro ao salvar no banco." };
+      }
+    },
+    [user, preferences, days],
+  );
+
+  const createMonthSummary = useCallback(
+    async (formData: FormData): Promise<NewDayState> => {
+      if (!user) return { ok: false, message: "Entre com sua conta Google para salvar." };
+      let values: Record<string, number>;
+      try {
+        values = readHabitValues(formData, preferences);
+      } catch (error) {
+        return { ok: false, message: (error as Error).message };
+      }
+      const custom = Object.fromEntries(Object.entries(values).filter(([id]) => id.startsWith("custom-")));
+      const month = String(formData.get("month") ?? "");
+      const match = month.match(/^(\d{4})-(\d{2})$/);
+      if (!match) return { ok: false, message: "Mês inválido." };
+      const [, y, m] = match;
+      const today = localToday();
+      if (month > today.slice(0, 7)) return { ok: false, message: "Esse mês ainda não chegou." };
+      if (!Object.keys(values).length) {
+        return { ok: false, message: "Preencha pelo menos um total dos hábitos selecionados." };
+      }
+      const existing = summaries.find((s) => s.key === month);
+      if (existing) {
+        return { ok: false, message: `Já existe um resumo para ${m}/${y}. Nada foi alterado.` };
+      }
+      const notes = String(formData.get("notes") ?? "").trim();
+      const raw = formatSummaryMarkdown(month, values, custom, notes, preferences);
+      const summary: SummaryLite = {
+        key: month,
+        prog: values.programming ?? null,
+        eng: values.english ?? null,
+        pages: values.reading ?? null,
+        notes,
+        file: `firestore/month-summary-${m}-${y}.md`,
+        raw,
+        custom,
+      };
+      try {
+        await createCloudMonthSummary(user.uid, summary);
+        setSummaries((prev) => [...prev, summary].sort((a, b) => a.key.localeCompare(b.key)));
+        return { ok: true, message: `Resumo de ${m}/${y} salvo na nuvem.`, file: summary.file };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "Erro ao salvar resumo." };
+      }
+    },
+    [user, preferences, summaries],
+  );
+
+  const importData = useCallback(
+    async (
+      incomingDays: DayLite[],
+      incomingSummaries: SummaryLite[],
+      overwrite: boolean,
+      onProgress?: (done: number, total: number) => void,
+      seedPreferences?: Preferences,
+    ): Promise<ImportResult> => {
+      if (!user) throw new Error("Entre com sua conta Google para importar.");
+      const existingDates = new Set(days.map((d) => d.date));
+      const existingKeys = new Set(summaries.map((s) => s.key));
+      const result = await batchImportToCloud(
+        user.uid,
+        incomingDays,
+        incomingSummaries,
+        existingDates,
+        existingKeys,
+        overwrite,
+        onProgress,
+      );
+      if (seedPreferences && !configured) {
+        await saveUserPreferences(user.uid, seedPreferences, true, hasPrefsDoc);
+      }
+      await loadForUser(user.uid);
+      return result;
+    },
+    [user, days, summaries, configured, hasPrefsDoc, loadForUser],
+  );
+
+  const exportBackup = useCallback(() => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      preferences,
+      days,
+      monthSummaries: summaries,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `habitos-backup-${localToday()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [preferences, days, summaries]);
+
+  const report = useMemo(
+    () => buildReportFromCloud(days, summaries, seedReport.ignored),
+    [days, summaries, seedReport.ignored],
+  );
+
+  const value = useMemo<CloudCtx>(
+    () => ({
+      user,
+      authReady,
+      loadingData,
+      syncError,
+      days,
+      summaries,
+      preferences,
+      configured,
+      report,
+      seedDays,
+      seedSummaries,
+      signIn,
+      signOut: signOutUser,
+      refresh,
+      savePreferences: savePrefs,
+      createDay,
+      createMonthSummary,
+      importData,
+      exportBackup,
+    }),
+    [
+      user,
+      authReady,
+      loadingData,
+      syncError,
+      days,
+      summaries,
+      preferences,
+      configured,
+      report,
+      seedDays,
+      seedSummaries,
+      signIn,
+      signOutUser,
+      refresh,
+      savePrefs,
+      createDay,
+      createMonthSummary,
+      importData,
+      exportBackup,
+    ],
+  );
+
+  return (
+    <CloudErrorBoundary>
+      <CloudContext.Provider value={value}>{children}</CloudContext.Provider>
+    </CloudErrorBoundary>
+  );
+}

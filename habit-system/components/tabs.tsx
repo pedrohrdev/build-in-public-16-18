@@ -4,8 +4,9 @@
 import { useHabits, usePreferences } from "./preferences-context";
 import { habitAmount } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
-import { useActionState, useMemo, useState } from "react";
-import { createDay, createMonthSummary, type NewDayState } from "@/app/actions";
+import { useMemo, useState, type FormEvent } from "react";
+import type { NewDayState } from "@/app/actions";
+import { useCloud } from "./firebase-provider";
 import { buildDashboard, habitValue, type Dashboard, type DayLite, type HabitKey, type MonthExtra, type SummaryLite } from "@/lib/dashboard";
 import { addDays, addMonths, brDate, formatDuration, formatHours, longDate, monthEnd, monthName } from "@/lib/format";
 import { BarChart } from "./charts";
@@ -438,9 +439,32 @@ function MonthCharts({ md, monthKey, today }: { md: Dashboard; monthKey: string;
 function PastMetrics({ monthKey, today, days, summary }: { monthKey: string; today: string; days: DayLite[]; summary: SummaryLite | null }) {
   const HABITS = useHabits();
   const KEYS = Object.keys(HABITS);
+  const { createDay, createMonthSummary } = useCloud();
   const [mode, setMode] = useState<"day" | "month">(days.length ? "day" : "month");
-  const [dayState, dayAction, dayPending] = useActionState<NewDayState, FormData>(createDay, null);
-  const [monthState, monthAction, monthPending] = useActionState<NewDayState, FormData>(createMonthSummary, null);
+  const [dayState, setDayState] = useState<NewDayState>(null);
+  const [dayPending, setDayPending] = useState(false);
+  const [monthState, setMonthState] = useState<NewDayState>(null);
+  const [monthPending, setMonthPending] = useState(false);
+
+  async function onDaySubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setDayPending(true);
+    try {
+      setDayState(await createDay(new FormData(e.currentTarget)));
+    } finally {
+      setDayPending(false);
+    }
+  }
+
+  async function onMonthSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setMonthPending(true);
+    try {
+      setMonthState(await createMonthSummary(new FormData(e.currentTarget)));
+    } finally {
+      setMonthPending(false);
+    }
+  }
   const isCurrent = monthKey === today.slice(0, 7);
   const end = monthEnd(monthKey) < today ? monthEnd(monthKey) : today;
   const modes = [
@@ -467,7 +491,7 @@ function PastMetrics({ monthKey, today, days, summary }: { monthKey: string; tod
 
         <AnimatePresence mode="wait" initial={false}>
           {mode === "day" ? (
-            <motion.form key="day" action={dayAction} className="max-w-xl space-y-4" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+            <motion.form key="day" onSubmit={onDaySubmit} className="max-w-xl space-y-4" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
               <DayFields defaultDate={isCurrent ? today : `${monthKey}-01`} min={`${monthKey}-01`} max={end} />
               <p className="text-xs text-muted">Dias antes do último registro entram como “registro retroativo”, sem número de Day, para não bagunçar a contagem.</p>
               <button disabled={dayPending} className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink disabled:opacity-50">
@@ -486,11 +510,11 @@ function PastMetrics({ monthKey, today, days, summary }: { monthKey: string; tod
                     {KEYS.map(k => `${HABITS[k].label}: ${HABITS[k].format(habitAmount(summary, k))}`).join(" · ")}
                   </p>
                   <p className="font-mono text-xs text-faint">{summary.file}</p>
-                  <p className="text-xs text-muted">Para corrigir, edite esse arquivo direto (o app nunca sobrescreve).</p>
+                  <p className="text-xs text-muted">Para atualizar, importe um resumo novo na aba Dados.</p>
                   <Result state={monthState} />
                 </div>
               ) : (
-                <form action={monthAction} className="space-y-4">
+                <form onSubmit={onMonthSubmit} className="space-y-4">
                   <input type="hidden" name="month" value={monthKey} />
                   <p className="text-sm text-muted">
                     Total de <b className="text-foreground capitalize">{monthName(monthKey)}</b>. Vale como o total do mês inteiro:

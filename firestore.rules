@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything unless explicitly allowed below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------------- helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateId(id) {
+      return id is string && id.size() == 10 && id.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidMonthId(id) {
+      return id is string && id.size() == 7 && id.matches('^\\d{4}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOptNum(v) {
+      return v == null || (v is number && v >= 0 && v <= 10000000);
+    }
+
+    function isOptInt(v, maxVal) {
+      return v == null || (v is int && v >= 0 && v <= maxVal);
+    }
+
+    // ----------------------------------------------------------- validators
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll(['ownerId', 'version', 'name', 'github', 'configured', 'habits', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'version', 'name', 'github', 'configured', 'habits', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.version == 1
+        && data.name is string && data.name.size() <= 60
+        && data.github is bool
+        && data.configured is bool
+        && data.habits is list && data.habits.size() >= 1 && data.habits.size() <= 30 && data.habits[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDayLog(data, userId, dayId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'dayNumber', 'prog', 'eng', 'pages', 'minutes',
+          'score', 'studied', 'study', 'learned', 'notes', 'raw', 'file',
+          'warnings', 'groupedWith', 'custom', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'dayNumber', 'prog', 'eng', 'pages', 'minutes',
+          'score', 'studied', 'study', 'learned', 'notes', 'raw', 'file',
+          'warnings', 'groupedWith', 'custom', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.date is string && data.date == dayId && isValidDateId(data.date)
+        && isOptInt(data.dayNumber, 100000)
+        && isOptNum(data.prog)
+        && isOptNum(data.eng)
+        && isOptNum(data.pages)
+        && data.minutes is number && data.minutes >= 0 && data.minutes <= 10000000
+        && (data.score == null || (data.score is number && data.score >= 0 && data.score <= 100))
+        && data.studied is bool
+        && data.study is string && data.study.size() <= 20000
+        && data.learned is string && data.learned.size() <= 20000
+        && data.notes is string && data.notes.size() <= 20000
+        && data.raw is string && data.raw.size() <= 50000
+        && data.file is string && data.file.size() <= 300
+        && data.warnings is list && data.warnings.size() <= 20 && (data.warnings.size() == 0 || data.warnings[0] is string)
+        && data.groupedWith is list && data.groupedWith.size() <= 31 && (data.groupedWith.size() == 0 || data.groupedWith[0] is string)
+        && data.custom is map && data.custom.keys().size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonthSummary(data, userId, monthId) {
+      return data.keys().hasAll([
+          'ownerId', 'key', 'prog', 'eng', 'pages', 'notes', 'file', 'raw', 'custom', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'key', 'prog', 'eng', 'pages', 'notes', 'file', 'raw', 'custom', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.key is string && data.key == monthId && isValidMonthId(data.key)
+        && isOptNum(data.prog)
+        && isOptNum(data.eng)
+        && isOptNum(data.pages)
+        && data.notes is string && data.notes.size() <= 20000
+        && data.file is string && data.file.size() <= 300
+        && data.raw is string && data.raw.size() <= 50000
+        && data.custom is map && data.custom.keys().size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------ user preferences
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(userId) && settingId == 'preferences';
+      allow list: if false;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && settingId == 'preferences'
+        && isValidPreferences(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && settingId == 'preferences'
+        && isValidPreferences(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'github', 'configured', 'habits', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------- daily logs
+    match /users/{userId}/days/{dayId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidDateId(dayId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidDateId(dayId)
+        && isValidDayLog(incoming(), userId, dayId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidDateId(dayId)
+        && isValidDayLog(incoming(), userId, dayId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().date == existing().date
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dayNumber', 'prog', 'eng', 'pages', 'minutes', 'score', 'studied',
+          'study', 'learned', 'notes', 'raw', 'file', 'warnings', 'groupedWith',
+          'custom', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidDateId(dayId);
+    }
+
+    // ------------------------------------------------------- month summaries
+    match /users/{userId}/monthSummaries/{monthId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidMonthId(monthId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidMonthId(monthId)
+        && isValidMonthSummary(incoming(), userId, monthId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidMonthId(monthId)
+        && isValidMonthSummary(incoming(), userId, monthId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().key == existing().key
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'prog', 'eng', 'pages', 'notes', 'file', 'raw', 'custom', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidMonthId(monthId);
+    }
+  }
+}

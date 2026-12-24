@@ -1,6 +1,8 @@
 "use client";
 
 import { Onboarding } from "./onboarding";
+import { CloudAuthScreen, FirstTimeImportCard } from "./cloud-panels";
+import { CloudDataProvider, useCloud } from "./firebase-provider";
 import { PreferencesContext } from "./preferences-context";
 import { activeHabits, type Preferences } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
@@ -61,7 +63,6 @@ export default function DashboardView({
   summaries,
   report,
   today,
-  settings,
 }: {
   settings: { preferences: Preferences; configured: boolean };
   days: DayLite[];
@@ -69,8 +70,17 @@ export default function DashboardView({
   report: Report;
   today: string;
 }) {
+  return (
+    <CloudDataProvider seedDays={days} seedSummaries={summaries} seedReport={report}>
+      <DashboardShell today={today} />
+    </CloudDataProvider>
+  );
+}
+
+function DashboardShell({ today }: { today: string }) {
+  const { user, authReady, loadingData, days, summaries, preferences, configured, report, signOut, syncError } = useCloud();
   const [editing, setEditing] = useState(false);
-  const preferences = settings.preferences;
+  const [skipSeed, setSkipSeed] = useState(false);
   const extras = useMemo(() => computeExtras(days, summaries), [days, summaries]);
   const all = useMemo(() => buildDashboard(days, extras, today, preferences), [days, extras, today, preferences]);
   const loggedDates = useMemo(() => new Set(days.map((d) => d.date)), [days]);
@@ -92,7 +102,53 @@ export default function DashboardView({
     if (hash && window.location.hash.slice(1) !== hash) history.replaceState(null, "", `#${hash}`);
   });
 
-  if (!settings.configured || editing) return <Onboarding key={settings.configured ? "edit" : "first"} initial={preferences} editing={settings.configured} onClose={() => setEditing(false)} />;
+  if (!authReady) {
+    return (
+      <main className="flex min-h-screen items-center justify-center text-sm text-muted">
+        Carregando…
+      </main>
+    );
+  }
+
+  if (!user) return <CloudAuthScreen />;
+
+  if (loadingData) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-2 text-sm text-muted">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-accent" />
+        Sincronizando com o banco…
+      </main>
+    );
+  }
+
+  if (syncError && !days.length && !summaries.length) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
+        <div className="rounded-3xl border border-border bg-card p-6">
+          <p className="text-sm text-red-600 dark:text-red-400">{syncError}</p>
+          <button onClick={signOut} className="mt-4 rounded-full border border-border px-4 py-2 text-sm">
+            Sair
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (!configured && days.length === 0 && summaries.length === 0 && !skipSeed) {
+    return <FirstTimeImportCard onStartEmpty={() => setSkipSeed(true)} />;
+  }
+
+  if (!configured || editing) {
+    return (
+      <Onboarding
+        key={configured ? "edit" : "first"}
+        initial={preferences}
+        editing={configured}
+        onClose={() => setEditing(false)}
+      />
+    );
+  }
+
   return (
     <PreferencesContext.Provider value={preferences}>
     <GithubProvider enabled={preferences.github}>
@@ -104,7 +160,7 @@ export default function DashboardView({
             16 <span className="text-accent">→</span> 18
           </a>
           <button onClick={() => setEditing(true)} className="shrink-0 rounded-full border border-border px-3 py-1.5 text-sm text-muted">Personalizar</button>
-          <div className="flex gap-1">
+          <div className="flex flex-1 gap-1">
             {TABS.map((t) => (
               <a
                 key={t.id}
@@ -120,6 +176,9 @@ export default function DashboardView({
               </a>
             ))}
           </div>
+          <button onClick={signOut} className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs text-muted hover:text-foreground">
+            Sair
+          </button>
         </div>
       </nav>
 
@@ -153,7 +212,7 @@ export default function DashboardView({
       </AnimatePresence>
 
       <footer className="py-16 text-center text-sm text-faint">
-        Construído a partir de {report.files} arquivos de registro · os originais nunca são alterados
+        Sincronizado com Firebase Firestore · {days.length} dias e {summaries.length} resumos salvos na nuvem
       </footer>
       <Fab logged={all.loggedToday} />
     </OverlayProvider>

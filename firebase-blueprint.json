@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "Preferences": {
+      "title": "Preferences",
+      "description": "User habit tracking preferences and custom habit definitions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning these preferences."
+        },
+        "version": {
+          "type": "number",
+          "enum": [1],
+          "description": "Schema version of preferences."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Display name shown in the dashboard hero."
+        },
+        "github": {
+          "type": "boolean",
+          "description": "Whether GitHub commit stats are enabled."
+        },
+        "configured": {
+          "type": "boolean",
+          "description": "Whether the user completed initial onboarding."
+        },
+        "habits": {
+          "type": "array",
+          "description": "Bounded list (max 30) of built-in and custom habit definitions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "version", "name", "github", "configured", "habits", "createdAt", "updatedAt"]
+    },
+    "DayLog": {
+      "title": "DayLog",
+      "description": "Single daily habit log entry indexed by ISO date (YYYY-MM-DD).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this daily entry."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO date string (YYYY-MM-DD)."
+        },
+        "dayNumber": {
+          "type": "number",
+          "description": "Sequential Day number or null for retroactive entries."
+        },
+        "prog": {
+          "type": "number",
+          "description": "Programming minutes or null."
+        },
+        "eng": {
+          "type": "number",
+          "description": "English minutes or null."
+        },
+        "pages": {
+          "type": "number",
+          "description": "Pages read or null."
+        },
+        "minutes": {
+          "type": "number",
+          "description": "Total study minutes."
+        },
+        "score": {
+          "type": "number",
+          "description": "Optional legacy day score (0-10) or null."
+        },
+        "studied": {
+          "type": "boolean",
+          "description": "Whether any habit was logged on this day."
+        },
+        "study": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Legacy study summary text."
+        },
+        "learned": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "What was learned on this day."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Additional daily notes."
+        },
+        "raw": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Original markdown content preserved verbatim."
+        },
+        "file": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Original source filename or cloud origin identifier."
+        },
+        "warnings": {
+          "type": "array",
+          "description": "Bounded list (max 20) of parsing warnings."
+        },
+        "groupedWith": {
+          "type": "array",
+          "description": "Bounded list (max 31) of sibling dates sharing the original file."
+        },
+        "custom": {
+          "type": "object",
+          "description": "Map of custom habit IDs to non-negative numeric amounts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "dayNumber",
+        "prog",
+        "eng",
+        "pages",
+        "minutes",
+        "score",
+        "studied",
+        "study",
+        "learned",
+        "notes",
+        "raw",
+        "file",
+        "warnings",
+        "groupedWith",
+        "custom",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MonthSummary": {
+      "title": "MonthSummary",
+      "description": "Retroactive total summary for a month (YYYY-MM).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this month summary."
+        },
+        "key": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "Month key in YYYY-MM format."
+        },
+        "prog": {
+          "type": "number",
+          "description": "Total programming minutes for the month or null."
+        },
+        "eng": {
+          "type": "number",
+          "description": "Total English minutes for the month or null."
+        },
+        "pages": {
+          "type": "number",
+          "description": "Total pages read for the month or null."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Summary notes."
+        },
+        "file": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Original source filename or cloud origin identifier."
+        },
+        "raw": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Original markdown content preserved verbatim."
+        },
+        "custom": {
+          "type": "object",
+          "description": "Map of custom habit IDs to non-negative monthly numeric totals."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "key", "prog", "eng", "pages", "notes", "file", "raw", "custom", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/preferences": {
+      "schema": { "$ref": "#/entities/Preferences" },
+      "description": "Single preferences document per user containing onboarding state, display name, GitHub toggle, and habit definitions."
+    },
+    "/users/{userId}/days/{dayId}": {
+      "schema": { "$ref": "#/entities/DayLog" },
+      "description": "User-scoped daily habit log entries keyed by ISO date (YYYY-MM-DD)."
+    },
+    "/users/{userId}/monthSummaries/{monthId}": {
+      "schema": { "$ref": "#/entities/MonthSummary" },
+      "description": "User-scoped retroactive monthly total summaries keyed by YYYY-MM."
+    }
+  }
+}
