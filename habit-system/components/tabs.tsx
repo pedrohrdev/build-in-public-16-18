@@ -11,7 +11,7 @@ import { buildDashboard, habitValue, type Dashboard, type DayLite, type HabitKey
 import { addDays, addMonths, brDate, formatDuration, formatHours, longDate, monthEnd, monthName } from "@/lib/format";
 import { BarChart } from "./charts";
 import { DayFields, HabitFields, input, useOverlays } from "./overlays";
-import { AllDays, ExtraNote, Hero, Months, Overview, Summary } from "./sections";
+import { AllDays, ExtraNote, Months, Overview, Summary } from "./sections";
 import { Card, CountUp, EASE, Legend, Reveal, Ring, Section } from "./ui";
 
 
@@ -20,13 +20,10 @@ import { Card, CountUp, EASE, Legend, Reveal, Ring, Section } from "./ui";
 
 export function TodayTab({ all }: { all: Dashboard }) {
   return (
-    <>
-      <Hero data={all} />
-      <div className="mx-auto max-w-6xl px-4 md:px-8">
-        <TodayPanel all={all} />
-        <Summary data={all} />
-      </div>
-    </>
+    <div className="mx-auto max-w-6xl px-4 md:px-8">
+      <TodayPanel all={all} />
+      <Summary data={all} />
+    </div>
   );
 }
 

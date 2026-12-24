@@ -10,8 +10,9 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { buildDashboard, computeExtras } from "@/lib/dashboard";
 import { CommitsSection, GithubProvider } from "./commits";
 import { OverlayProvider } from "./overlays";
-import { Achievements, Backstage, Fab, HabitSection, Journal } from "./sections";
+import { Backstage, Fab, HabitSection } from "./sections";
 import { MonthTab, TodayTab, YearTab } from "./tabs";
+import { localToday } from "@/lib/format";
 import { EASE, ScrollProgress } from "./ui";
 
 const TABS = [
@@ -19,8 +20,6 @@ const TABS = [
   { id: "mes", label: "Mês" },
   { id: "ano", label: "Ano" },
   { id: "habitos", label: "Hábitos" },
-  { id: "conquistas", label: "Conquistas" },
-  { id: "diario", label: "Diário" },
   { id: "dados", label: "Dados" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -66,9 +65,12 @@ export default function DashboardView({ today }: { today: string }) {
   );
 }
 
-function DashboardShell({ today }: { today: string }) {
+const noopSubscribe = () => () => {};
+
+function DashboardShell({ today: serverToday }: { today: string }) {
   const { user, authReady, loadingData, days, summaries, preferences, configured, report, signOut, syncError } = useCloud();
   const [editing, setEditing] = useState(false);
+  const today = useSyncExternalStore(noopSubscribe, localToday, () => serverToday);
   const extras = useMemo(() => computeExtras(days, summaries), [days, summaries]);
   const all = useMemo(() => buildDashboard(days, extras, today, preferences), [days, extras, today, preferences]);
   const loggedDates = useMemo(() => new Set(days.map((d) => d.date)), [days]);
@@ -187,8 +189,6 @@ function DashboardShell({ today }: { today: string }) {
                   {preferences.github && <CommitsSection today={today} loggedDates={loggedDates} />}
                 </>
               )}
-              {tab === "conquistas" && <Achievements data={all} />}
-              {tab === "diario" && <Journal data={all} />}
               {tab === "dados" && <Backstage data={all} report={report} summaries={summaries} />}
             </main>
           )}
