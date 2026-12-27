@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { buildDashboard, computeExtras } from "@/lib/dashboard";
 import { CommitsSection, GithubProvider } from "./commits";
 import { OverlayProvider } from "./overlays";
-import { Backstage, Fab, HabitSection } from "./sections";
+import { Fab, HabitSection } from "./sections";
 import { MonthTab, TodayTab, YearTab } from "./tabs";
 import { localToday } from "@/lib/format";
 import { EASE, ScrollProgress } from "./ui";
@@ -20,9 +20,9 @@ const TABS = [
   { id: "mes", label: "Mês" },
   { id: "ano", label: "Ano" },
   { id: "habitos", label: "Hábitos" },
-  { id: "dados", label: "Dados" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+const PRIMARY_TABS = TABS;
 
 // Seções que moram dentro de uma aba (links antigos como /#diario continuam funcionando)
 const SECTION_TAB: Record<string, TabId> = {
@@ -35,7 +35,6 @@ const SECTION_TAB: Record<string, TabId> = {
   english: "habitos",
   reading: "habitos",
   commits: "habitos",
-  bastidores: "dados",
 };
 
 // A aba ativa vive no #hash da URL: recarregar mantém a aba e o "voltar" do navegador funciona.
@@ -57,6 +56,36 @@ function tabOf(hash: string): TabId {
   return SECTION_TAB[hash] ?? "hoje";
 }
 
+function NavIcon({ name }: { name: string }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" {...common}>
+    {name === "hoje" && <><rect x="3.5" y="5" width="17" height="16" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17M8 14h3M8 17h2" /></>}
+    {name === "mes" && <><rect x="3.5" y="4" width="17" height="17" rx="2.5" /><path d="M8 2.5v3M16 2.5v3M3.5 9h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" /></>}
+    {name === "ano" && <><path d="M4 19V5M4 19h16" /><path d="m7 15 3-4 3 2 5-6" /><path d="M15 7h3v3" /></>}
+    {name === "habitos" && <><path d="M12 20V10" /><path d="M12 12C7 12 4 9 4 4c5 0 8 3 8 8ZM12 15c0-4 3-7 8-7 0 5-3 8-8 8" /></>}
+    {name === "settings" && <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" /></>}
+    {name === "exit" && <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" /></>}
+  </svg>;
+}
+
+function AppNavigation({ tab, onCustomize, onSignOut }: { tab: TabId; onCustomize: () => void; onSignOut: () => void }) {
+  const links = PRIMARY_TABS.map((item) => <a key={item.id} href={`#${item.id}`} title={item.label} aria-label={item.label} aria-current={tab === item.id ? "page" : undefined} className={`app-nav-link ${tab === item.id ? "is-active" : ""}`}>
+    <NavIcon name={item.id} /><span className="app-nav-label">{item.label}</span>
+    {tab === item.id && <motion.span layoutId="active-nav-line" className="app-nav-indicator" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+  </a>);
+  return <>
+    <aside className="app-sidebar" aria-label="Navegação do Evoluo">
+      <a href="#hoje" className="app-brand" aria-label="Evoluo, início"><span className="app-brand-mark">e</span><span className="app-brand-name">evoluo<span>.</span></span></a>
+      <div className="app-nav-group"><p className="app-nav-caption">VISÃO GERAL</p><nav aria-label="Navegação principal" className="app-nav-list">{links}</nav></div>
+      <div className="app-sidebar-bottom">
+        <button className="app-customize" onClick={onCustomize}><span className="app-customize-icon"><NavIcon name="settings" /></span><span className="app-customize-copy"><strong>Personalizar</strong><small>Hábitos e preferências</small></span><span className="app-customize-arrow" aria-hidden="true">↗</span></button>
+        <button className="app-exit" onClick={onSignOut}><NavIcon name="exit" /><span className="app-nav-label">Sair</span></button>
+      </div>
+    </aside>
+    <nav className="app-mobile-nav" aria-label="Navegação principal">{links}</nav>
+  </>;
+}
+
 export default function DashboardView({ today }: { today: string }) {
   return (
     <CloudDataProvider>
@@ -68,7 +97,7 @@ export default function DashboardView({ today }: { today: string }) {
 const noopSubscribe = () => () => {};
 
 function DashboardShell({ today: serverToday }: { today: string }) {
-  const { user, authReady, loadingData, days, summaries, preferences, configured, report, signOut, syncError } = useCloud();
+  const { user, authReady, loadingData, days, summaries, preferences, configured, signOut, syncError } = useCloud();
   const [editing, setEditing] = useState(false);
   const today = useSyncExternalStore(noopSubscribe, localToday, () => serverToday);
   const extras = useMemo(() => computeExtras(days, summaries), [days, summaries]);
@@ -140,33 +169,9 @@ function DashboardShell({ today: serverToday }: { today: string }) {
     <GithubProvider enabled={preferences.github}>
     <OverlayProvider days={all.days} today={today}>
       <ScrollProgress />
-      <nav className="sticky top-0 z-40 border-b border-border bg-background/75 backdrop-blur-xl">
-        <div className="no-scrollbar mx-auto flex max-w-6xl items-center gap-4 overflow-x-auto px-4 py-3 md:px-8">
-          <a href="#hoje" className="shrink-0 font-semibold tracking-tight">
-            16 <span className="text-accent">→</span> 18
-          </a>
-          <button onClick={() => setEditing(true)} className="shrink-0 rounded-full border border-border px-3 py-1.5 text-sm text-muted">Personalizar</button>
-          <div className="flex flex-1 gap-1">
-            {TABS.map((t) => (
-              <a
-                key={t.id}
-                href={`#${t.id}`}
-                aria-current={tab === t.id ? "page" : undefined}
-                className="relative shrink-0 rounded-full px-3.5 py-1.5 text-sm transition-colors md:px-4"
-                style={{ color: tab === t.id ? "var(--accent-ink)" : "var(--muted)" }}
-              >
-                {tab === t.id && (
-                  <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-accent" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
-                )}
-                <span className="relative">{t.label}</span>
-              </a>
-            ))}
-          </div>
-          <button onClick={signOut} className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs text-muted hover:text-foreground">
-            Sair
-          </button>
-        </div>
-      </nav>
+      <div className="app-shell">
+      <AppNavigation tab={tab} onCustomize={() => setEditing(true)} onSignOut={signOut} />
+      <main className="app-main">
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -179,18 +184,13 @@ function DashboardShell({ today: serverToday }: { today: string }) {
           {tab === "hoje" && <TodayTab all={all} />}
           {tab === "mes" && <MonthTab all={all} days={all.days} extras={extras} summaries={summaries} />}
           {tab === "ano" && <YearTab days={all.days} extras={extras} today={today} />}
-          {tab !== "hoje" && tab !== "mes" && tab !== "ano" && (
-            <main className="mx-auto max-w-6xl px-4 md:px-8">
-              {tab === "habitos" && (
-                <>
-                  {activeHabits(preferences).map(h => h.id).map((k) => (
-                    <HabitSection key={k} k={k} stats={all.habits[k]} data={all} />
-                  ))}
-                  {preferences.github && <CommitsSection today={today} loggedDates={loggedDates} />}
-                </>
-              )}
-              {tab === "dados" && <Backstage data={all} report={report} summaries={summaries} />}
-            </main>
+          {tab === "habitos" && (
+            <div className="mx-auto max-w-6xl px-4 md:px-8">
+              {activeHabits(preferences).map(h => h.id).map((k) => (
+                <HabitSection key={k} k={k} stats={all.habits[k]} data={all} />
+              ))}
+              {preferences.github && <CommitsSection today={today} loggedDates={loggedDates} />}
+            </div>
           )}
         </motion.div>
       </AnimatePresence>
@@ -199,6 +199,8 @@ function DashboardShell({ today: serverToday }: { today: string }) {
         Sincronizado com Firebase Firestore · {days.length} dias e {summaries.length} resumos salvos na nuvem
       </footer>
       <Fab logged={all.loggedToday} />
+      </main>
+      </div>
     </OverlayProvider>
     </GithubProvider>
     </PreferencesContext.Provider>

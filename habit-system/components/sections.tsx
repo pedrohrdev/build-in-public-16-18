@@ -6,10 +6,9 @@ import { useHabits, usePreferences } from "./preferences-context";
 import { formatHabit, habitAmount } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import type { Dashboard, HabitKey, HabitStats, Report, SummaryLite } from "@/lib/dashboard";
+import type { Dashboard, HabitKey, HabitStats } from "@/lib/dashboard";
 import { brDate, formatDuration, formatHours, longDate, monthName } from "@/lib/format";
 import { AreaChart, BarChart, Heatmap } from "./charts";
-import { BackupPanel } from "./cloud-panels";
 import { useOverlays } from "./overlays";
 import { Card, CountUp, EASE, Legend, Reveal, Ring, Section } from "./ui";
 
@@ -679,54 +678,6 @@ export function Journal({ data }: { data: Dashboard }) {
           </button>
         </div>
       )}
-    </Section>
-  );
-}
-
-/* -------------------------------------------------------- bastidores */
-
-export function Backstage({ data, report: r, summaries }: { data: Dashboard; report: Report; summaries: SummaryLite[] }) {
-  return (
-    <Section id="bastidores" eyebrow="Bastidores" title="Seus dados no banco" subtitle={`Sincronizado com ${r.root}.`}>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { l: "origens salvas", v: r.files },
-          { l: "dias no banco", v: data.overall.loggedDays },
-          { l: "datas duplicadas", v: r.duplicates.length },
-          { l: "dias sem registro", v: r.missing.length },
-        ].map((s, i) => (
-          <Card key={s.l} delay={i * 0.05}>
-            <div className="text-3xl font-semibold"><CountUp value={s.v} /></div>
-            <div className="text-sm text-muted">{s.l}</div>
-          </Card>
-        ))}
-      </div>
-      <BackupPanel />
-      <Reveal className="mt-4">
-        <details className="group rounded-3xl border border-border bg-card">
-          <summary className="cursor-pointer list-none p-5 text-sm">
-            <span className="mr-2 inline-block transition group-open:rotate-90">›</span>
-            {r.warnings.length} arquivos com avisos · {r.missing.length} dias sem arquivo · {r.ignored.length} outros .md
-          </summary>
-          <div className="space-y-4 border-t border-border p-5 text-sm">
-            <p className="text-muted">Dias sem arquivo: {r.missing.map(brDate).join(", ") || "nenhum"}</p>
-            <p className="text-muted">Outros .md (não são registros diários): {r.ignored.join(", ")}</p>
-            <p className="text-muted">
-              Resumos mensais (retroativos): {summaries.length ? summaries.map((x) => x.file).join(", ") : "nenhum"}
-            </p>
-            <ul className="divide-y divide-border">
-              {r.warnings.map((w) => (
-                <li key={w.file} className="py-2">
-                  <span className="font-mono text-xs">{w.file}</span>
-                  {w.warnings.map((x) => (
-                    <div key={x} className="text-amber-700 dark:text-amber-400">⚠ {x}</div>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </details>
-      </Reveal>
     </Section>
   );
 }

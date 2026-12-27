@@ -72,6 +72,59 @@ body {
   color: var(--foreground);
 }
 
+.app-shell { min-height: 100vh; }
+.app-sidebar {
+  position: fixed; z-index: 40; inset: 0 auto 0 0; display: flex; width: 244px; flex-direction: column;
+  border-right: 1px solid rgba(255,255,255,.055); background: #08080c; padding: 26px 16px 18px;
+}
+.app-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; color: var(--foreground); }
+.app-brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid rgba(139,143,255,.3); border-radius: 10px; background: rgba(110,116,247,.16); color: #a9adff; font-size: 20px; font-weight: 700; line-height: 1; }
+.app-brand-name { font-size: 17px; font-weight: 650; letter-spacing: -.045em; }
+.app-brand-name span { color: var(--accent); }
+.app-nav-group { margin-top: 48px; }
+.app-nav-caption { margin: 0 10px 10px; color: #706e7b; font-size: 10px; font-weight: 650; letter-spacing: .12em; }
+.app-nav-list { display: grid; gap: 4px; }
+.app-nav-link { position: relative; display: flex; min-height: 42px; align-items: center; gap: 12px; overflow: hidden; border-radius: 9px; padding: 0 11px; color: #9997a5; font-size: 13px; font-weight: 520; text-decoration: none; transition: color 160ms ease, background-color 160ms ease; }
+.app-nav-link:hover { background: rgba(255,255,255,.045); color: #f4f2fa; }
+.app-nav-link.is-active { background: rgba(110,116,247,.105); color: #d8d9ff; }
+.app-nav-indicator { position: absolute; right: 11px; bottom: 0; left: 11px; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); box-shadow: 0 0 12px rgba(110,116,247,.45); }
+.app-nav-link:focus-visible, .app-sidebar button:focus-visible, .app-mobile-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app-sidebar-bottom { display: grid; gap: 7px; margin-top: auto; }
+.app-customize { display: flex; width: 100%; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,.065); border-radius: 12px; background: rgba(255,255,255,.028); padding: 11px 10px; text-align: left; transition: border-color 160ms ease, background-color 160ms ease; }
+.app-customize:hover { border-color: rgba(110,116,247,.35); background: rgba(110,116,247,.075); }
+.app-customize-icon { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 9px; background: rgba(110,116,247,.12); color: #aeb1ff; }
+.app-customize-copy { display: grid; min-width: 0; gap: 2px; }
+.app-customize-copy strong { color: #e9e7f0; font-size: 12px; font-weight: 600; }
+.app-customize-copy small { color: #858291; font-size: 10px; }
+.app-customize-arrow { margin-left: auto; color: #777583; font-size: 13px; }
+.app-exit { display: flex; min-height: 38px; align-items: center; gap: 12px; border-radius: 9px; padding: 0 11px; color: #9997a5; font-size: 13px; text-align: left; transition: color 160ms ease, background-color 160ms ease; }
+.app-exit:hover { background: rgba(255,255,255,.045); color: #e7e5ee; }
+.app-main { min-height: 100vh; min-width: 0; margin-left: 244px; }
+.app-mobile-nav { display: none; }
+
+@media (min-width: 768px) and (max-width: 1050px) {
+  .app-sidebar { width: 76px; align-items: center; padding: 22px 10px 14px; }
+  .app-brand { padding: 0; }
+  .app-brand-name, .app-nav-caption, .app-nav-label, .app-customize-copy, .app-customize-arrow { display: none; }
+  .app-nav-group { width: 100%; margin-top: 42px; }
+  .app-nav-link { justify-content: center; padding: 0; }
+  .app-nav-indicator { right: 8px; left: 8px; }
+  .app-sidebar-bottom { width: 100%; }
+  .app-customize { justify-content: center; padding: 7px; }
+  .app-exit { justify-content: center; padding: 0; }
+  .app-main { margin-left: 76px; }
+}
+
+@media (max-width: 767px) {
+  .app-sidebar { display: none; }
+  .app-main { margin-left: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .app-mobile-nav { position: fixed; z-index: 45; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 12px; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; border: 1px solid rgba(255,255,255,.09); border-radius: 16px; background: rgba(13,12,18,.94); padding: 6px; backdrop-filter: blur(18px); }
+  .app-mobile-nav .app-nav-link { min-height: 52px; flex-direction: column; justify-content: center; gap: 3px; border-radius: 11px; padding: 3px 2px; font-size: 10px; }
+  .app-mobile-nav .app-nav-link.is-active { background: rgba(110,116,247,.13); }
+  .app-mobile-nav .app-nav-indicator { right: 12px; bottom: 1px; left: 12px; height: 2px; }
+  .app-main > button.fixed { bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+
 ::selection {
   background: var(--glow);
 }
