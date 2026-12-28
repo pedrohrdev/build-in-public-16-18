@@ -92,6 +92,7 @@ body {
 .app-sidebar-bottom { display: grid; gap: 7px; margin-top: auto; }
 .app-customize { display: flex; width: 100%; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,.065); border-radius: 12px; background: rgba(255,255,255,.028); padding: 11px 10px; text-align: left; transition: border-color 160ms ease, background-color 160ms ease; }
 .app-customize:hover { border-color: rgba(110,116,247,.35); background: rgba(110,116,247,.075); }
+.app-customize.is-active { border-color: rgba(110,116,247,.38); background: rgba(110,116,247,.09); }
 .app-customize-icon { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 9px; background: rgba(110,116,247,.12); color: #aeb1ff; }
 .app-customize-copy { display: grid; min-width: 0; gap: 2px; }
 .app-customize-copy strong { color: #e9e7f0; font-size: 12px; font-weight: 600; }
@@ -118,9 +119,11 @@ body {
 @media (max-width: 767px) {
   .app-sidebar { display: none; }
   .app-main { margin-left: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
-  .app-mobile-nav { position: fixed; z-index: 45; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 12px; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; border: 1px solid rgba(255,255,255,.09); border-radius: 16px; background: rgba(13,12,18,.94); padding: 6px; backdrop-filter: blur(18px); }
+  .app-mobile-nav { position: fixed; z-index: 45; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 12px; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; border: 1px solid rgba(255,255,255,.09); border-radius: 16px; background: rgba(13,12,18,.94); padding: 6px; backdrop-filter: blur(18px); }
   .app-mobile-nav .app-nav-link { min-height: 52px; flex-direction: column; justify-content: center; gap: 3px; border-radius: 11px; padding: 3px 2px; font-size: 10px; }
   .app-mobile-nav .app-nav-link.is-active { background: rgba(110,116,247,.13); }
+  .app-mobile-nav .app-mobile-settings { border: 0; color: #9997a5; }
+  .app-mobile-nav .app-mobile-settings.is-active { color: #d8d9ff; }
   .app-mobile-nav .app-nav-indicator { right: 12px; bottom: 1px; left: 12px; height: 2px; }
   .app-main > button.fixed { bottom: calc(82px + env(safe-area-inset-bottom)); }
 }

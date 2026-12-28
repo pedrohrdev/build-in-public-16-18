@@ -1,6 +1,5 @@
 "use client";
 
-import { Onboarding } from "./onboarding";
 import { CloudAuthScreen } from "./cloud-panels";
 import { CloudDataProvider, useCloud } from "./firebase-provider";
 import { PreferencesContext } from "./preferences-context";
@@ -11,6 +10,8 @@ import { buildDashboard, computeExtras } from "@/lib/dashboard";
 import { CommitsSection, GithubProvider } from "./commits";
 import { OverlayProvider } from "./overlays";
 import { Fab, HabitSection } from "./sections";
+import { HabitManager } from "./habit-manager";
+import { SettingsPage } from "./settings-page";
 import { MonthTab, TodayTab, YearTab } from "./tabs";
 import { localToday } from "@/lib/format";
 import { EASE, ScrollProgress } from "./ui";
@@ -68,21 +69,21 @@ function NavIcon({ name }: { name: string }) {
   </svg>;
 }
 
-function AppNavigation({ tab, onCustomize, onSignOut }: { tab: TabId; onCustomize: () => void; onSignOut: () => void }) {
-  const links = PRIMARY_TABS.map((item) => <a key={item.id} href={`#${item.id}`} title={item.label} aria-label={item.label} aria-current={tab === item.id ? "page" : undefined} className={`app-nav-link ${tab === item.id ? "is-active" : ""}`}>
+function AppNavigation({ tab, onCustomize, onSignOut, onNavigate, settingsActive }: { tab: TabId; onCustomize: () => void; onSignOut: () => void; onNavigate: () => void; settingsActive: boolean }) {
+  const links = (variant: "sidebar" | "mobile") => PRIMARY_TABS.map((item) => <a key={item.id} href={`#${item.id}`} onClick={onNavigate} title={item.label} aria-label={item.label} aria-current={tab === item.id ? "page" : undefined} className={`app-nav-link ${tab === item.id ? "is-active" : ""}`}>
     <NavIcon name={item.id} /><span className="app-nav-label">{item.label}</span>
-    {tab === item.id && <motion.span layoutId="active-nav-line" className="app-nav-indicator" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+    {tab === item.id && <motion.span layoutId={`active-nav-line-${variant}`} className="app-nav-indicator" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
   </a>);
   return <>
     <aside className="app-sidebar" aria-label="Navegação do Evoluo">
-      <a href="#hoje" className="app-brand" aria-label="Evoluo, início"><span className="app-brand-mark">e</span><span className="app-brand-name">evoluo<span>.</span></span></a>
-      <div className="app-nav-group"><p className="app-nav-caption">VISÃO GERAL</p><nav aria-label="Navegação principal" className="app-nav-list">{links}</nav></div>
+      <a href="#hoje" onClick={onNavigate} className="app-brand" aria-label="Evoluo, início"><span className="app-brand-mark">e</span><span className="app-brand-name">evoluo<span>.</span></span></a>
+      <div className="app-nav-group"><p className="app-nav-caption">VISÃO GERAL</p><nav aria-label="Navegação principal" className="app-nav-list">{links("sidebar")}</nav></div>
       <div className="app-sidebar-bottom">
-        <button className="app-customize" onClick={onCustomize}><span className="app-customize-icon"><NavIcon name="settings" /></span><span className="app-customize-copy"><strong>Personalizar</strong><small>Hábitos e preferências</small></span><span className="app-customize-arrow" aria-hidden="true">↗</span></button>
+        <button title="Personalizar" className={`app-customize ${settingsActive ? "is-active" : ""}`} aria-current={settingsActive ? "page" : undefined} onClick={onCustomize}><span className="app-customize-icon"><NavIcon name="settings" /></span><span className="app-customize-copy"><strong>Personalizar</strong><small>Perfil e preferências</small></span><span className="app-customize-arrow" aria-hidden="true">↗</span></button>
         <button className="app-exit" onClick={onSignOut}><NavIcon name="exit" /><span className="app-nav-label">Sair</span></button>
       </div>
     </aside>
-    <nav className="app-mobile-nav" aria-label="Navegação principal">{links}</nav>
+    <nav className="app-mobile-nav" aria-label="Navegação principal">{links("mobile")}<button type="button" title="Personalizar" aria-label="Personalizar" aria-current={settingsActive ? "page" : undefined} onClick={onCustomize} className={`app-nav-link app-mobile-settings ${settingsActive ? "is-active" : ""}`}><NavIcon name="settings" /><span>Perfil</span></button></nav>
   </>;
 }
 
@@ -105,6 +106,10 @@ function DashboardShell({ today: serverToday }: { today: string }) {
   const loggedDates = useMemo(() => new Set(days.map((d) => d.date)), [days]);
   const hash = useHash();
   const tab = tabOf(hash);
+
+  useEffect(() => {
+    if (editing || !configured) window.scrollTo({ top: 0, behavior: "auto" });
+  }, [editing, configured]);
 
   // Trocou de aba: volta ao topo. Veio de um link para uma seção: rola até ela.
   useEffect(() => {
@@ -153,26 +158,17 @@ function DashboardShell({ today: serverToday }: { today: string }) {
     );
   }
 
-  if (!configured || editing) {
-    return (
-      <Onboarding
-        key={configured ? "edit" : "first"}
-        initial={preferences}
-        editing={configured}
-        onClose={() => setEditing(false)}
-      />
-    );
-  }
-
   return (
     <PreferencesContext.Provider value={preferences}>
     <GithubProvider enabled={preferences.github}>
     <OverlayProvider days={all.days} today={today}>
       <ScrollProgress />
       <div className="app-shell">
-      <AppNavigation tab={tab} onCustomize={() => setEditing(true)} onSignOut={signOut} />
+      <AppNavigation tab={tab} onCustomize={() => setEditing(true)} onSignOut={signOut} onNavigate={() => setEditing(false)} settingsActive={editing || !configured} />
       <main className="app-main">
-
+      {(editing || !configured) ? (
+        <SettingsPage initial={preferences} firstRun={!configured} onClose={() => setEditing(false)} />
+      ) : <>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={tab}
@@ -186,6 +182,7 @@ function DashboardShell({ today: serverToday }: { today: string }) {
           {tab === "ano" && <YearTab days={all.days} extras={extras} today={today} />}
           {tab === "habitos" && (
             <div className="mx-auto max-w-6xl px-4 md:px-8">
+              <HabitManager preferences={preferences} />
               {activeHabits(preferences).map(h => h.id).map((k) => (
                 <HabitSection key={k} k={k} stats={all.habits[k]} data={all} />
               ))}
@@ -199,6 +196,7 @@ function DashboardShell({ today: serverToday }: { today: string }) {
         Sincronizado com Firebase Firestore · {days.length} dias e {summaries.length} resumos salvos na nuvem
       </footer>
       <Fab logged={all.loggedToday} />
+      </>}
       </main>
       </div>
     </OverlayProvider>
