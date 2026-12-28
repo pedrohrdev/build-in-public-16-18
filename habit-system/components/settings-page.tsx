@@ -31,8 +31,8 @@ export function SettingsPage({
     setSaved(false);
     try {
       const result = await savePreferences({ ...draft, habits: initial.habits }, true);
-      if (!result.ok) {
-        setError(result.message);
+      if (!result?.ok) {
+        setError(result?.message ?? "Não foi possível salvar as preferências.");
         return;
       }
       setSaved(true);

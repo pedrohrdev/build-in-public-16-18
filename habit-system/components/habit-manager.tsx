@@ -40,8 +40,8 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
     setSaved(false);
     try {
       const result = await savePreferences({ ...preferences, habits: draft }, true);
-      if (!result.ok) {
-        setError(result.message);
+      if (!result?.ok) {
+        setError(result?.message ?? "Não foi possível salvar os hábitos.");
         return;
       }
       setSaved(true);
