@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { input } from "./overlays";
 import { useCloud } from "./firebase-provider";
 import { HABIT_UNIT_META, HABIT_UNIT_OPTIONS, type Habit, type Preferences } from "@/lib/preferences";
-import { BackupPanel } from "./cloud-panels";
 
 export function SettingsPage({
   initial,
@@ -15,7 +14,7 @@ export function SettingsPage({
   firstRun: boolean;
   onClose: () => void;
 }) {
-  const { savePreferences, syncError } = useCloud();
+  const { savePreferences } = useCloud();
   const [draft, setDraft] = useState(initial);
   const [habitName, setHabitName] = useState("");
   const [habitUnit, setHabitUnit] = useState<Habit["unit"]>("min");
@@ -211,45 +210,6 @@ export function SettingsPage({
           </section>
         )}
 
-        <section aria-labelledby="settings-appearance-title" className="evoluo-panel-card p-5 sm:p-6">
-          <div className="mb-4">
-            <h2 id="settings-appearance-title" className="text-lg font-bold tracking-[-0.02em] text-[#f0f3f7]">Aparência</h2>
-            <p className="mt-1 text-sm text-[#bac5d2]">Visual unificado em todo o Evoluo.</p>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="flex h-10 w-10 overflow-hidden rounded-xl border border-border">
-                <span className="h-full w-1/3 bg-white" />
-                <span className="h-full w-2/3 bg-[#0d1b2a]" />
-              </span>
-              <span>
-                <strong className="block text-sm font-medium text-[#f0f3f7]">Evoluo Navy</strong>
-                <small className="mt-1 block text-xs text-muted">Navegação clara com painel azul-marinho em todas as abas.</small>
-              </span>
-            </div>
-            <span className="text-xs font-medium text-[#69d6a0]">Ativo</span>
-          </div>
-        </section>
-
-        <section aria-labelledby="settings-preferences-title" className="evoluo-panel-card p-5 sm:p-6">
-          <div className="mb-4">
-            <h2 id="settings-preferences-title" className="text-lg font-bold tracking-[-0.02em] text-[#f0f3f7]">Preferências</h2>
-            <p className="mt-1 text-sm text-[#bac5d2]">Sincronização e uma cópia dos seus dados.</p>
-          </div>
-          <div className="border-t border-border pt-4">
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <span>
-                <strong className="block text-sm font-medium text-[#f0f3f7]">Sincronização na nuvem</strong>
-                <small className="mt-1 block text-xs text-muted">Registros e preferências são salvos na sua conta.</small>
-              </span>
-              <span className={`shrink-0 text-xs font-medium ${syncError ? "text-amber-300" : "text-[#69d6a0]"}`}>
-                {syncError ? "Verificar conexão" : "Ativa"}
-              </span>
-            </div>
-            {syncError && <p className="mb-4 text-xs text-amber-300">{syncError}</p>}
-            <BackupPanel />
-          </div>
-        </section>
 
         {(error || saved) && (
           <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-[#e5968e]" : "text-[#69d6a0]"}`}>

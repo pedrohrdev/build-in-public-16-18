@@ -32,9 +32,11 @@ export function CloudAuthScreen() {
         className="evoluo-card w-full max-w-md p-8 text-center"
       >
         <div className="mx-auto mb-6 flex w-fit items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-[13px] bg-[#1a3049] text-2xl font-bold tracking-[-0.08em] text-white">
-            e.
-          </span>
+          <img
+            src="/assets/aistudio/Logo_moderno_de_crescimento_ascendente_46baf991.png"
+            alt="Logo do Evoluo"
+            className="h-11 w-11 rounded-[13px] object-cover shadow-md"
+          />
           <b className="text-2xl font-bold tracking-[-0.055em] text-[#f1f4f8]">evoluo.</b>
         </div>
 

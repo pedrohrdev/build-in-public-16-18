@@ -90,7 +90,7 @@ body {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: var(--ev-shell);
+  background: #f9fafc;
   color: #16263a;
   font-family: "DM Sans", Arial, sans-serif;
 }
@@ -99,133 +99,191 @@ body {
   position: relative;
   z-index: 20;
   display: flex;
-  width: 230px;
+  width: 204px;
   height: 100%;
-  flex: 0 0 230px;
+  flex: 0 0 204px;
   flex-direction: column;
   overflow-y: auto;
-  padding: 52px 20px 28px 24px;
-  background: var(--ev-sidebar);
+  padding: 36px 14px 24px 18px;
+  background: #f9fafc;
 }
 
 .evoluo-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 7px;
-  color: var(--ev-sidebar-heading);
+  gap: 10px;
+  padding: 0 6px;
+  color: #0e1e30;
   text-decoration: none;
 }
-.evoluo-brand > span {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 13px;
-  background: #1a3049;
-  color: #fff;
-  font-size: 25px;
-  font-weight: 700;
-  letter-spacing: -0.08em;
+.evoluo-brand > img {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  object-fit: cover;
 }
 .evoluo-brand b {
-  font-size: 23px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.05em;
 }
 
 .evoluo-nav-caption {
-  margin: 74px 8px 14px;
-  color: var(--ev-sidebar-caption);
-  font-size: 12px;
+  margin: 44px 8px 12px;
+  color: #6b7d93;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .evoluo-nav {
   display: grid;
-  gap: 7px;
+  gap: 4px;
 }
 
-.evoluo-nav a,
-.evoluo-side-bottom button {
+.evoluo-nav a {
   position: relative;
   display: flex;
-  min-height: 48px;
+  min-height: 42px;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   border: 0;
-  border-radius: 12px;
-  padding: 0 11px;
+  border-radius: 10px;
+  padding: 0 12px;
   background: transparent;
-  color: var(--ev-sidebar-ink);
-  font: 500 15px "DM Sans", sans-serif;
+  color: #24384f;
+  font: 500 14px "DM Sans", sans-serif;
   text-decoration: none;
   white-space: nowrap;
   transition: background 0.16s ease, color 0.16s ease;
 }
 
-.evoluo-nav a:hover,
-.evoluo-side-bottom button:hover {
-  background: #f1f5fa;
+.evoluo-nav a:hover {
+  background: #eef3f9;
 }
 
-.evoluo-nav a.active,
-.evoluo-side-bottom button.active {
-  background: var(--ev-sidebar-active);
-  color: var(--ev-sidebar-active-ink);
-}
-
-.evoluo-nav a.active::before,
-.evoluo-side-bottom button.active::before {
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: -20px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--ev-sidebar-indicator);
-  content: "";
+.evoluo-nav a.active {
+  background: #e7f0fb;
+  color: #122841;
+  font-weight: 600;
 }
 
 .evoluo-nav-icon {
   display: grid;
-  width: 25px;
-  height: 25px;
+  width: 21px;
+  height: 21px;
   flex: none;
   place-items: center;
 }
-.evoluo-nav-icon svg,
-.evoluo-side-bottom svg {
-  width: 23px;
-  height: 23px;
+.evoluo-nav-icon svg {
+  width: 19px;
+  height: 19px;
   flex: none;
-}
-
-.evoluo-side-bottom {
-  display: grid;
-  gap: 4px;
-  margin-top: auto;
-  border-top: 1px solid var(--ev-sidebar-border);
-  padding-top: 20px;
-}
-.evoluo-side-bottom button {
-  cursor: pointer;
-  text-align: left;
 }
 
 .evoluo-mobile-nav {
   display: none;
 }
 
+.evoluo-content {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
+  padding: 14px 22px 18px 0;
+}
+
+.evoluo-topbar {
+  display: flex;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-right: 2px;
+}
+
+.evoluo-topbar-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  color: #0e1e30;
+  text-decoration: none;
+}
+.evoluo-topbar-brand img {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.evoluo-topbar-brand b {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+
+.evoluo-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.evoluo-icon-btn {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #2e4259;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.evoluo-icon-btn:hover {
+  border-color: #cbd5e1;
+  background: #e4ecf5;
+  color: #102033;
+}
+.evoluo-icon-btn.active {
+  border-color: #bfd6f2;
+  background: #e7f0fb;
+  color: #122841;
+}
+.evoluo-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.evoluo-topbar-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #8d96a3;
+  color: #ffffff;
+  font: 600 15px "DM Sans", sans-serif;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+.evoluo-topbar-avatar:hover {
+  background: #717d8e;
+}
+
 .evoluo-main {
   flex: 1 1 auto;
   min-width: 0;
-  height: calc(100% - 25px);
-  margin: 25px 42px 0 0;
-  border-radius: 25px 25px 0 0;
-  background: var(--ev-hero);
-  padding: 30px 36px 32px;
+  min-height: 0;
+  width: 100%;
+  border-radius: 22px;
+  background: #0c1826;
+  padding: 24px 28px 28px;
   color: var(--ev-text);
   color-scheme: dark;
   overflow-y: auto;
@@ -260,21 +318,21 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  margin: 0 7px 20px;
+  gap: 20px;
+  margin: 0 2px 16px;
 }
 .evoluo-header h1 {
   margin: 0;
   color: #f1f4f8;
-  font-size: clamp(28px, 2.25vw, 37px);
+  font-size: clamp(24px, 2vw, 31px);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.12;
 }
 .evoluo-header p {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   color: #c1cad7;
-  font-size: 17px;
+  font-size: 14px;
 }
 .evoluo-header p span {
   padding: 0 4px;
@@ -284,71 +342,61 @@ body {
 .evoluo-account {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 12px;
 }
 .evoluo-streak {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  border: 1px solid rgba(148, 170, 194, 0.14);
   border-radius: 24px;
-  background: #202e40;
-  padding: 10px 16px;
+  background: #1a2839;
+  padding: 8px 15px;
   color: #f0f3f7;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
 .evoluo-streak b {
   display: grid;
-  width: 23px;
-  height: 23px;
+  width: 21px;
+  height: 21px;
   place-items: center;
   border-radius: 50%;
   background: #b0ccec;
   color: #15304b;
-  font-size: 14px;
-}
-.evoluo-avatar {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border: 2px solid rgba(255, 255, 255, 0.48);
-  border-radius: 50%;
-  background: #455d78;
-  color: #fff;
-  font: 700 18px "DM Sans", sans-serif;
+  font-size: 12px;
 }
 
 .evoluo-top-grid {
   display: grid;
-  grid-template-columns: 1.22fr 0.88fr;
-  gap: 22px;
+  grid-template-columns: 1.24fr 0.86fr;
+  gap: 16px;
 }
 .evoluo-card {
   min-width: 0;
-  border: 1px solid var(--ev-line);
-  border-radius: 21px;
-  background: var(--card-surface);
-  padding: 22px 24px;
+  border: 1px solid rgba(148, 170, 194, 0.13);
+  border-radius: 18px;
+  background: #122030;
+  padding: 18px 20px;
 }
 .evoluo-card-head {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 .evoluo-feature-icon {
   display: grid;
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   flex: none;
   place-items: center;
   color: var(--ev-blue);
 }
 .evoluo-feature-icon svg {
-  width: 38px;
-  height: 38px;
+  width: 29px;
+  height: 29px;
 }
 .evoluo-card-title {
   min-width: 0;
@@ -357,51 +405,52 @@ body {
 .evoluo-summary > h2 {
   margin: 0;
   color: #f0f3f7;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
 .evoluo-card-title p {
-  margin: 3px 0 0;
-  color: #bac5d2;
-  font-size: 13px;
+  margin: 2px 0 0;
+  color: #a9b8ca;
+  font-size: 12px;
 }
 
 .evoluo-action {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 36px;
   flex: none;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   margin-left: auto;
-  border: 0;
+  border: 1px solid rgba(148, 170, 194, 0.22);
   border-radius: 24px;
-  background: #33465d;
-  padding: 0 15px;
+  background: #233346;
+  padding: 0 14px;
   color: #f4f6f9;
-  font: 500 14px "DM Sans", sans-serif;
+  font: 500 13px "DM Sans", sans-serif;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.18s ease;
+  transition: background 0.18s ease, border-color 0.18s ease;
 }
 .evoluo-action:hover {
-  background: #425a75;
+  border-color: rgba(148, 170, 194, 0.4);
+  background: #30455e;
 }
 .evoluo-action svg {
-  width: 19px;
-  height: 19px;
+  width: 15px;
+  height: 15px;
 }
 
 .evoluo-activity-list {
   display: grid;
-  margin-top: 13px;
+  margin-top: 10px;
 }
 .evoluo-activity {
   display: grid;
-  grid-template-columns: 31px minmax(110px, 1fr) minmax(96px, 0.75fr) minmax(90px, 1fr) minmax(94px, 0.62fr);
+  grid-template-columns: 28px minmax(105px, 1fr) minmax(88px, 0.7fr) minmax(86px, 1fr) minmax(88px, 0.58fr);
   align-items: center;
-  gap: 12px;
-  min-height: 49px;
+  gap: 10px;
+  min-height: 41px;
   border: 0;
   border-top: 1px solid rgba(157, 177, 199, 0.08);
   background: transparent;
@@ -460,10 +509,10 @@ body {
   font-weight: 400;
 }
 .evoluo-progress {
-  height: 14px;
+  height: 10px;
   overflow: hidden;
-  border-radius: 10px;
-  background: #29394d;
+  border-radius: 999px;
+  background: #27374b;
 }
 .evoluo-progress > span {
   display: block;
@@ -525,28 +574,28 @@ body {
 .evoluo-week-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin: 20px 0 18px;
+  margin: 14px 0 12px;
 }
 .evoluo-week-stats > div {
   display: grid;
-  gap: 3px;
-  padding: 0 16px 0 0;
+  gap: 2px;
+  padding: 0 14px 0 0;
 }
 .evoluo-week-stats > div + div {
   border-left: 1px solid var(--ev-line);
-  padding: 0 0 0 18px;
+  padding: 0 0 0 16px;
 }
 .evoluo-week-stats strong {
   color: #f4f5f7;
-  font-size: clamp(24px, 2.2vw, 34px);
+  font-size: clamp(22px, 1.9vw, 28px);
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .evoluo-week-stats span {
   color: #c0cad6;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .evoluo-weekly-card .text-muted,
@@ -562,13 +611,13 @@ body {
 }
 
 .evolution-card {
-  margin-top: 22px;
+  margin-top: 16px;
 }
 .evoluo-evolution-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 .evoluo-period {
   display: flex;
@@ -581,9 +630,9 @@ body {
   border: 0;
   border-radius: 20px;
   background: transparent;
-  padding: 8px 14px;
+  padding: 6px 12px;
   color: #d5dce5;
-  font: 500 13px "DM Sans", sans-serif;
+  font: 500 12px "DM Sans", sans-serif;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -596,8 +645,8 @@ body {
   display: grid;
   grid-template-columns: minmax(480px, 1.05fr) minmax(360px, 1fr);
   align-items: center;
-  gap: 22px;
-  margin-top: 20px;
+  gap: 20px;
+  margin-top: 16px;
 }
 .evoluo-metrics {
   display: grid;
@@ -614,12 +663,12 @@ body {
   text-align: center;
 }
 .evoluo-consistency {
-  min-height: 126px;
+  min-height: 112px;
 }
 .evoluo-ring {
   position: relative;
   display: grid;
-  width: 102px;
+  width: 88px;
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
@@ -627,21 +676,21 @@ body {
 }
 .evoluo-ring::before {
   position: absolute;
-  inset: 9px;
+  inset: 8px;
   border-radius: 50%;
-  background: var(--ev-card);
+  background: #122030;
   content: "";
 }
 .evoluo-ring strong {
   position: relative;
   z-index: 1;
   color: #f2f5f8;
-  font-size: 26px;
+  font-size: 22px;
   font-variant-numeric: tabular-nums;
 }
 .evoluo-consistency > b {
-  margin-top: 8px;
-  font-size: 13px;
+  margin-top: 7px;
+  font-size: 12.5px;
 }
 .evoluo-consistency > span,
 .evoluo-metric > span {
@@ -649,24 +698,24 @@ body {
   font-size: 11px;
 }
 .evoluo-metric {
-  min-height: 102px;
+  min-height: 90px;
   border-left: 1px solid var(--ev-line);
   padding: 0 5px;
 }
 .evoluo-metric svg {
-  width: 29px;
-  height: 29px;
-  margin-bottom: 7px;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 6px;
   color: var(--ev-blue);
 }
 .evoluo-metric strong {
   color: #f0f3f8;
-  font-size: 20px;
+  font-size: 18px;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .evoluo-metric > span {
-  margin-top: 4px;
+  margin-top: 3px;
 }
 .evoluo-line-chart {
   min-width: 0;
@@ -769,30 +818,27 @@ body {
 /* Responsividade do shell unificado */
 @media (max-width: 1250px) {
   .evoluo-sidebar {
-    width: 205px;
-    flex-basis: 205px;
-    padding-right: 16px;
-    padding-left: 18px;
+    width: 186px;
+    flex-basis: 186px;
+    padding-right: 12px;
+    padding-left: 14px;
+  }
+  .evoluo-content {
+    padding-right: 14px;
   }
   .evoluo-main {
-    margin-right: 14px;
-    padding-right: 24px;
-    padding-left: 24px;
+    padding-right: 20px;
+    padding-left: 20px;
   }
   .evoluo-activity {
     grid-template-columns: 28px minmax(80px, 1fr) minmax(80px, 0.8fr) minmax(70px, 0.8fr);
   }
   .evoluo-status {
     grid-column: 2 / -1;
-    padding: 0 0 8px 2px;
+    padding: 0 0 6px 2px;
   }
   .evoluo-evolution-body {
     grid-template-columns: 1fr;
-  }
-  .evoluo-line-chart {
-    max-width: 700px;
-    width: 100%;
-    margin: 0 auto;
   }
   .evoluo-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -801,10 +847,10 @@ body {
 
 @media (max-width: 900px) {
   .evoluo-sidebar {
-    width: 76px;
-    flex-basis: 76px;
+    width: 72px;
+    flex-basis: 72px;
     align-items: center;
-    padding: 30px 9px 18px;
+    padding: 26px 8px 18px;
   }
   .evoluo-brand {
     padding: 0;
@@ -815,21 +861,13 @@ body {
   }
   .evoluo-nav {
     width: 100%;
-    margin-top: 58px;
+    margin-top: 42px;
   }
-  .evoluo-nav a,
-  .evoluo-side-bottom button {
+  .evoluo-nav a {
     justify-content: center;
     gap: 0;
     padding: 0;
     font-size: 0;
-  }
-  .evoluo-nav a.active::before,
-  .evoluo-side-bottom button.active::before {
-    left: -9px;
-  }
-  .evoluo-side-bottom {
-    width: 100%;
   }
   .evoluo-top-grid {
     grid-template-columns: 1fr;
@@ -843,10 +881,36 @@ body {
     min-height: 100vh;
     overflow: visible;
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
-    background: var(--ev-hero);
+    background: #f9fafc;
   }
   .evoluo-sidebar {
     display: none;
+  }
+  .evoluo-content {
+    height: auto;
+    padding: 10px 10px 0;
+  }
+  .evoluo-topbar {
+    justify-content: space-between;
+    height: 46px;
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+  .evoluo-topbar-brand {
+    display: inline-flex;
+  }
+  .evoluo-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .evoluo-icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .evoluo-topbar-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
   }
   .evoluo-mobile-nav {
     position: fixed;
@@ -892,38 +956,33 @@ body {
   .evoluo-main {
     width: 100%;
     height: auto;
-    min-height: 100vh;
+    min-height: calc(100vh - 140px);
     margin: 0;
-    border-radius: 0;
+    border-radius: 18px;
     overflow: visible;
-    padding: 22px 14px 36px;
+    padding: 18px 14px 28px;
   }
   .evoluo-header {
     align-items: flex-start;
-    margin: 0 2px 20px;
+    margin: 0 2px 16px;
   }
   .evoluo-header h1 {
-    font-size: 27px;
+    font-size: 24px;
   }
   .evoluo-header p {
-    max-width: 260px;
-    font-size: 13px;
+    max-width: 250px;
+    font-size: 12.5px;
   }
   .evoluo-account {
     gap: 0;
   }
   .evoluo-streak {
     gap: 6px;
-    padding: 7px 9px;
+    padding: 6px 9px;
     font-size: 0;
   }
   .evoluo-streak b {
     font-size: 12px;
-  }
-  .evoluo-avatar {
-    width: 38px;
-    height: 38px;
-    margin-left: 7px;
   }
   .evoluo-card {
     border-radius: 17px;

@@ -77,13 +77,11 @@ function EvoluoNavIcon({ name }: { name: string }) {
 function AppNavigation({
   tab,
   onCustomize,
-  onSignOut,
   onNavigate,
   settingsActive,
 }: {
   tab: TabId;
   onCustomize: () => void;
-  onSignOut: () => void;
   onNavigate: () => void;
   settingsActive: boolean;
 }) {
@@ -91,7 +89,10 @@ function AppNavigation({
     <>
       <aside className="evoluo-sidebar" aria-label="Navegação do Evoluo">
         <a href="#hoje" onClick={onNavigate} className="evoluo-brand" aria-label="Evoluo, início">
-          <span>e.</span>
+          <img
+            src="/assets/aistudio/Logo_moderno_de_crescimento_ascendente_46baf991.png"
+            alt="Logo do Evoluo"
+          />
           <b>evoluo.</b>
         </a>
         <div className="evoluo-nav-caption">ACOMPANHAMENTO</div>
@@ -116,22 +117,6 @@ function AppNavigation({
             );
           })}
         </nav>
-        <div className="evoluo-side-bottom">
-          <button
-            type="button"
-            title="Personalizar"
-            aria-current={settingsActive ? "page" : undefined}
-            className={settingsActive ? "active" : ""}
-            onClick={onCustomize}
-          >
-            <EvoluoNavIcon name="settings" />
-            Personalizar
-          </button>
-          <button type="button" onClick={onSignOut}>
-            <EvoluoNavIcon name="exit" />
-            Sair
-          </button>
-        </div>
       </aside>
       <nav className="evoluo-mobile-nav" aria-label="Navegação principal">
         {TABS.map((item) => {
@@ -244,6 +229,8 @@ function DashboardShell({ today: serverToday }: { today: string }) {
     );
   }
 
+  const userInitial = (preferences.name || user.displayName || "E").trim().slice(0, 1).toUpperCase();
+
   return (
     <PreferencesContext.Provider value={preferences}>
       <GithubProvider enabled={preferences.github}>
@@ -252,11 +239,46 @@ function DashboardShell({ today: serverToday }: { today: string }) {
             <AppNavigation
               tab={tab}
               onCustomize={() => setEditing(true)}
-              onSignOut={signOut}
               onNavigate={() => setEditing(false)}
               settingsActive={settingsActive}
             />
-            <main ref={mainRef} className="evoluo-main">
+            <div className="evoluo-content">
+              <header className="evoluo-topbar" aria-label="Ações da conta">
+                <a
+                  href="#hoje"
+                  onClick={() => setEditing(false)}
+                  className="evoluo-topbar-brand"
+                  aria-label="Evoluo, início"
+                >
+                  <img
+                    src="/assets/aistudio/Logo_moderno_de_crescimento_ascendente_46baf991.png"
+                    alt="Logo do Evoluo"
+                  />
+                  <b>evoluo.</b>
+                </a>
+                <div className="evoluo-topbar-actions">
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    title="Sair"
+                    aria-label="Sair"
+                    className="evoluo-icon-btn"
+                  >
+                    <EvoluoNavIcon name="exit" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(true)}
+                    title={preferences.name || user.displayName || "Perfil"}
+                    aria-label="Perfil"
+                    aria-current={settingsActive ? "page" : undefined}
+                    className={`evoluo-topbar-avatar ${settingsActive ? "ring-2 ring-[#1f446b] ring-offset-2 ring-offset-[#f9fafc]" : ""}`}
+                  >
+                    {userInitial}
+                  </button>
+                </div>
+              </header>
+              <main ref={mainRef} className="evoluo-main">
               <ScrollProgress container={mainRef} />
               {settingsActive ? (
                 <SettingsPage initial={preferences} firstRun={!configured} onClose={() => setEditing(false)} />
@@ -301,7 +323,8 @@ function DashboardShell({ today: serverToday }: { today: string }) {
                   {tab !== "hoje" && tab !== "metas" && <Fab logged={all.loggedToday} />}
                 </>
               )}
-            </main>
+              </main>
+            </div>
           </div>
         </OverlayProvider>
       </GithubProvider>
