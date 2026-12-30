@@ -3,14 +3,18 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DEFAULT_PREFERENCES, validatePreferences } from "../lib/preferences.ts";
+import { BUILTIN_HABITS, DEFAULT_PREFERENCES, validatePreferences } from "../lib/preferences.ts";
 import { buildDashboard, computeExtras, type DayLite } from "../lib/dashboard.ts";
 import { loadLogs, toDayLite, toSummaryLite } from "../lib/logs.ts";
 
 const day: DayLite = { date: "2026-10-15", dayNumber: 1, prog: 60, eng: 30, pages: 10, minutes: 90, studied: true, score: null, study: "", learned: "", notes: "", raw: "", file: "15-10-2026.md", warnings: [], groupedWith: [], custom: { "custom-walk": 45, "custom-water": 8 } };
 
+test("new users start with no pre-registered habits", () => {
+  assert.deepEqual(DEFAULT_PREFERENCES.habits, []);
+});
+
 test("programming alone excludes English and reading from totals and achievements", () => {
-  const preferences = { ...DEFAULT_PREFERENCES, habits: DEFAULT_PREFERENCES.habits.map(h => ({ ...h, enabled: h.id === "programming" })) };
+  const preferences = { ...DEFAULT_PREFERENCES, habits: BUILTIN_HABITS.map(h => ({ ...h, enabled: h.id === "programming" })) };
   const data = buildDashboard([day], [], day.date, preferences);
   assert.equal(data.overall.totalMinutes, 60);
   assert.equal(data.days[0].minutes, 60);
@@ -43,7 +47,7 @@ test("quantity-only routines count as active days without inventing study time",
 
 test("empty and invalid selections are rejected", () => {
   assert.throws(() => validatePreferences({ ...DEFAULT_PREFERENCES, habits: [] }));
-  assert.throws(() => validatePreferences({ ...DEFAULT_PREFERENCES, habits: [...DEFAULT_PREFERENCES.habits, DEFAULT_PREFERENCES.habits[0]] }));
+  assert.throws(() => validatePreferences({ ...DEFAULT_PREFERENCES, habits: [...BUILTIN_HABITS, BUILTIN_HABITS[0]] }));
   assert.throws(() => validatePreferences({ ...DEFAULT_PREFERENCES, habits: [{ id: "custom-x", label: "Teste", unit: "invalid", enabled: true }] }));
 });
 
@@ -65,7 +69,7 @@ test("old Markdown and custom records load together without losing original file
 
 test("disabling a custom time habit cannot leak its recorded time into the remaining routine", () => {
   const source = { ...day, minutes: 135 };
-  const data = buildDashboard([source], [], day.date, { ...DEFAULT_PREFERENCES, habits: [...DEFAULT_PREFERENCES.habits, { id: "custom-walk", label: "Caminhada", unit: "min", enabled: false }] });
+  const data = buildDashboard([source], [], day.date, { ...DEFAULT_PREFERENCES, habits: [...BUILTIN_HABITS, { id: "custom-walk", label: "Caminhada", unit: "min", enabled: false }] });
   assert.equal(data.days[0].minutes, 90);
   assert.equal(data.overall.totalMinutes, 90);
 });

@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { input } from "./overlays";
 import { useCloud } from "./firebase-provider";
-import type { Preferences } from "@/lib/preferences";
+import type { Habit, Preferences } from "@/lib/preferences";
 import { BackupPanel } from "./cloud-panels";
+
+const unitLabel: Record<Habit["unit"], string> = { min: "Tempo", pages: "Páginas", count: "Quantidade" };
 
 export function SettingsPage({
   initial,
@@ -17,6 +19,8 @@ export function SettingsPage({
 }) {
   const { savePreferences, syncError } = useCloud();
   const [draft, setDraft] = useState(initial);
+  const [habitName, setHabitName] = useState("");
+  const [habitUnit, setHabitUnit] = useState<Habit["unit"]>("min");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -24,13 +28,38 @@ export function SettingsPage({
 
   useEffect(() => heading.current?.focus(), []);
 
+  function addInitialHabit() {
+    const name = habitName.trim();
+    if (!name) return setError("Digite um nome para o hábito antes de adicionar.");
+    if (draft.habits.length >= 30) return setError("O limite de 30 hábitos foi atingido.");
+    if (draft.habits.some((h) => h.label.trim().toLowerCase() === name.toLowerCase())) {
+      return setError("Já existe um hábito com esse nome.");
+    }
+    setDraft((cur) => ({
+      ...cur,
+      habits: [...cur.habits, { id: `custom-${crypto.randomUUID()}`, label: name, unit: habitUnit, enabled: true }],
+    }));
+    setHabitName("");
+    setError("");
+    setSaved(false);
+  }
+
+  function removeInitialHabit(id: string) {
+    setDraft((cur) => ({ ...cur, habits: cur.habits.filter((h) => h.id !== id) }));
+    setError("");
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (draft.habits.length === 0) {
+      setError("Crie pelo menos um hábito seu antes de abrir o Evoluo.");
+      return;
+    }
     setPending(true);
     setError("");
     setSaved(false);
     try {
-      const result = await savePreferences({ ...draft, habits: initial.habits }, true);
+      const result = await savePreferences({ ...draft, habits: firstRun ? draft.habits : initial.habits }, true);
       if (!result?.ok) {
         setError(result?.message ?? "Não foi possível salvar as preferências.");
         return;
@@ -103,6 +132,84 @@ export function SettingsPage({
             </div>
           </div>
         </section>
+
+        {firstRun && (
+          <section aria-labelledby="settings-habits-title" className="evoluo-panel-card p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 id="settings-habits-title" className="text-lg font-bold tracking-[-0.02em] text-[#f0f3f7]">
+                  Seus hábitos
+                </h2>
+                <p className="mt-1 text-sm text-[#bac5d2]">
+                  Crie os hábitos que você quer acompanhar. Nenhum hábito vem pré-cadastrado.
+                </p>
+              </div>
+              <span className="text-xs font-medium text-muted tabular-nums">{draft.habits.length} criados</span>
+            </div>
+
+            <div className="border-t border-border pt-4">
+              {draft.habits.length === 0 ? (
+                <p className="mb-4 rounded-xl border border-dashed border-border bg-[#102030]/60 px-4 py-4 text-center text-sm text-muted">
+                  Você ainda não criou nenhum hábito. Adicione pelo menos um abaixo para começar.
+                </p>
+              ) : (
+                <ul className="mb-4 divide-y divide-border rounded-xl border border-border bg-[#102030]/60">
+                  {draft.habits.map((h) => (
+                    <li key={h.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-accent" />
+                        <span className="truncate font-medium text-foreground">{h.label}</span>
+                        <span className="shrink-0 text-xs text-muted">{unitLabel[h.unit]}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeInitialHabit(h.id)}
+                        className="rounded-full px-2.5 py-1 text-xs text-[#e5968e] transition hover:bg-[#e5968e]/10"
+                      >
+                        Remover
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_170px_auto]">
+                <input
+                  value={habitName}
+                  maxLength={40}
+                  onChange={(e) => setHabitName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addInitialHabit();
+                    }
+                  }}
+                  placeholder="Ex: Treino, Meditação, Violão..."
+                  aria-label="Nome do novo hábito"
+                  className={input}
+                />
+                <select
+                  value={habitUnit}
+                  aria-label="Unidade do hábito"
+                  onChange={(e) => setHabitUnit(e.target.value as Habit["unit"])}
+                  className={input}
+                >
+                  <option value="min" className="bg-[#182638] text-[#eef2f7]">Tempo</option>
+                  <option value="pages" className="bg-[#182638] text-[#eef2f7]">Páginas</option>
+                  <option value="count" className="bg-[#182638] text-[#eef2f7]">Quantidade</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={addInitialHabit}
+                  disabled={draft.habits.length >= 30}
+                  className="rounded-full border border-border bg-[#33465d] px-5 py-2.5 text-sm font-medium text-[#f4f6f9] transition hover:bg-[#425a75] disabled:opacity-50 whitespace-nowrap"
+                >
+                  + Adicionar
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section aria-labelledby="settings-appearance-title" className="evoluo-panel-card p-5 sm:p-6">
           <div className="mb-4">

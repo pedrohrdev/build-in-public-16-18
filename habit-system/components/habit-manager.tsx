@@ -61,25 +61,31 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
       </div>
 
       <form onSubmit={save}>
-        <ul className="divide-y divide-border border-y border-border">
-          {draft.map((habit) => (
-            <li key={habit.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-              <div className="flex min-w-0 items-center gap-3">
-                <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${habit.enabled ? "bg-accent" : "bg-faint/50"}`} />
-                {habit.id.startsWith("custom-") ? (
-                  <input aria-label={`Nome do hábito ${habit.label}`} className={`${input} min-w-0 flex-1`} value={habit.label} maxLength={40} onChange={(event) => updateHabit(habit.id, { label: event.target.value })} />
-                ) : (
-                  <span className={`min-w-0 flex-1 text-sm ${habit.enabled ? "text-foreground" : "text-muted"}`}>{habit.label}</span>
-                )}
-                <span className="hidden shrink-0 text-xs text-muted sm:inline">{unitLabel[habit.unit]}</span>
-              </div>
-              <label className="flex cursor-pointer items-center justify-between gap-3 pl-5 text-xs text-muted sm:justify-end sm:pl-0">
-                <span>{habit.enabled ? "Ativo" : "Desativado"}</span>
-                <input type="checkbox" aria-label={`${habit.enabled ? "Desativar" : "Ativar"} ${habit.label}`} className="h-4 w-4 accent-[var(--accent)]" checked={habit.enabled} onChange={(event) => updateHabit(habit.id, { enabled: event.target.checked })} />
-              </label>
-            </li>
-          ))}
-        </ul>
+        {draft.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border bg-[#102030]/60 px-4 py-5 text-center text-sm text-muted">
+            Nenhum hábito cadastrado ainda. Adicione seu primeiro hábito abaixo.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {draft.map((habit) => (
+              <li key={habit.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${habit.enabled ? "bg-accent" : "bg-faint/50"}`} />
+                  {habit.id.startsWith("custom-") ? (
+                    <input aria-label={`Nome do hábito ${habit.label}`} className={`${input} min-w-0 flex-1`} value={habit.label} maxLength={40} onChange={(event) => updateHabit(habit.id, { label: event.target.value })} />
+                  ) : (
+                    <span className={`min-w-0 flex-1 text-sm ${habit.enabled ? "text-foreground" : "text-muted"}`}>{habit.label}</span>
+                  )}
+                  <span className="hidden shrink-0 text-xs text-muted sm:inline">{unitLabel[habit.unit]}</span>
+                </div>
+                <label className="flex cursor-pointer items-center justify-between gap-3 pl-5 text-xs text-muted sm:justify-end sm:pl-0">
+                  <span>{habit.enabled ? "Ativo" : "Desativado"}</span>
+                  <input type="checkbox" aria-label={`${habit.enabled ? "Desativar" : "Ativar"} ${habit.label}`} className="h-4 w-4 accent-[var(--accent)]" checked={habit.enabled} onChange={(event) => updateHabit(habit.id, { enabled: event.target.checked })} />
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto]">
           <label className="sr-only" htmlFor="new-habit-name">Nome do novo hábito</label>
