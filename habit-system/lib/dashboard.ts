@@ -5,6 +5,8 @@ import { addDays, monthEnd, monthLabel } from "./format.ts";
 
 export type HabitKey = string;
 
+export type NewDayState = { ok: boolean; message: string; file?: string } | null;
+
 export type DayLite = {
   custom?: Record<string, number>;
   date: string;

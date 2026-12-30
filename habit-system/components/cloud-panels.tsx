@@ -58,26 +58,3 @@ export function CloudAuthScreen() {
     </main>
   );
 }
-
-export function BackupPanel() {
-  const { days, summaries, exportBackup } = useCloud();
-  return (
-    <div className="mt-4 rounded-2xl border border-border bg-[#102030] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-xl">
-          <div className="text-sm font-semibold text-[#f0f3f7]">Backup dos seus dados</div>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            Baixe uma cópia em JSON com seus {days.length} dias, {summaries.length} resumos mensais e preferências salvas no banco.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={exportBackup}
-          className="rounded-full bg-[#33465d] px-4 py-2 text-xs font-medium text-[#f4f6f9] transition hover:bg-[#425a75] whitespace-nowrap"
-        >
-          Exportar backup JSON
-        </button>
-      </div>
-    </div>
-  );
-}

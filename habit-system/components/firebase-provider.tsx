@@ -14,8 +14,7 @@ import {
 import { formatDayMarkdown, formatSummaryMarkdown, parseDuration } from "@/lib/log-parser";
 import { activeHabits, DEFAULT_PREFERENCES, fieldName, hasHabitRecords, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
 import { formatDuration, localToday } from "@/lib/format";
-import type { DayLite, Report, SummaryLite } from "@/lib/dashboard";
-import type { NewDayState } from "@/app/actions";
+import type { DayLite, NewDayState, Report, SummaryLite } from "@/lib/dashboard";
 
 type CloudCtx = {
   user: User | null;
