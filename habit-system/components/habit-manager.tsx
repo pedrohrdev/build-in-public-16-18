@@ -51,13 +51,13 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
   }
 
   return (
-    <section aria-labelledby="habit-manager-title" className="mb-9 rounded-xl border border-border bg-card/70 p-4 sm:p-5">
+    <section aria-labelledby="habit-manager-title" className="evoluo-panel-card mb-6 p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="habit-manager-title" className="text-base font-semibold">Gerenciar hábitos</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">Ative o que quer acompanhar ou adicione um hábito. Desativar mantém os registros e as métricas anteriores.</p>
+          <h2 id="habit-manager-title" className="text-lg font-bold tracking-[-0.02em] text-[#f0f3f7]">Gerenciar hábitos</h2>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#bac5d2]">Ative o que quer acompanhar ou adicione um hábito. Desativar mantém os registros e as métricas anteriores.</p>
         </div>
-        <span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">{draft.filter((habit) => habit.enabled).length} ativos</span>
+        <span className="text-xs font-medium text-muted tabular-nums">{draft.filter((habit) => habit.enabled).length} ativos</span>
       </div>
 
       <form onSubmit={save}>
@@ -88,12 +88,12 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
           <select id="new-habit-unit" className={input} value={unit} onChange={(event) => setUnit(event.target.value as Habit["unit"])}>
             <option value="min">Tempo</option><option value="pages">Páginas</option><option value="count">Quantidade</option>
           </select>
-          <button type="button" onClick={addHabit} disabled={draft.length >= 30} className="rounded-lg border border-border px-3.5 py-2.5 text-sm text-muted transition hover:border-accent/50 hover:text-foreground disabled:opacity-50">Adicionar</button>
+          <button type="button" onClick={addHabit} disabled={draft.length >= 30} className="rounded-full border border-border bg-[#33465d] px-5 py-2.5 text-sm font-medium text-[#f4f6f9] transition hover:bg-[#425a75] disabled:opacity-50 whitespace-nowrap">Adicionar</button>
         </div>
 
-        {(error || saved) && <p role={error ? "alert" : "status"} className={`mt-3 text-sm ${error ? "text-red-400" : "text-emerald-400"}`}>{error || "Hábitos salvos."}</p>}
+        {(error || saved) && <p role={error ? "alert" : "status"} className={`mt-3 text-sm ${error ? "text-[#e5968e]" : "text-[#69d6a0]"}`}>{error || "Hábitos salvos."}</p>}
         <div className="mt-4 flex justify-end">
-          <button type="submit" disabled={pending} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">{pending ? "Salvando…" : "Salvar hábitos"}</button>
+          <button type="submit" disabled={pending} className="rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:cursor-wait disabled:opacity-60 whitespace-nowrap">{pending ? "Salvando…" : "Salvar hábitos"}</button>
         </div>
       </form>
     </section>

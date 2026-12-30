@@ -199,7 +199,7 @@ function TodayPanel({ all }: { all: Dashboard }) {
           <div className="mt-5 rounded-2xl bg-card-2 px-4 py-3 text-sm">
             Mesmo trecho da semana passada: <b className="tabular-nums">{formatDuration(lastWeek)}</b>
             {lastWeek > 0 && (
-              <span className={thisWeek >= lastWeek ? "ml-2 text-emerald-700 dark:text-emerald-400" : "ml-2 text-red-700 dark:text-red-400"}>
+              <span className={thisWeek >= lastWeek ? "ml-2 text-[#69d6a0]" : "ml-2 text-[#e5968e]"}>
                 {thisWeek >= lastWeek ? "▲" : "▼"} {Math.abs(Math.round(((thisWeek - lastWeek) / lastWeek) * 100))}%
               </span>
             )}
@@ -246,27 +246,41 @@ export function MonthTab({
   const hasData = md.days.length > 0 || md.extras.length > 0;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 md:px-8">
-      <section className="pt-12 md:pt-16">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <button onClick={() => go(addMonths(key, -1))} disabled={key <= options[0]} className="rounded-full border border-border px-3 py-2 text-lg transition hover:border-accent disabled:opacity-30" aria-label="mês anterior">←</button>
-            <button onClick={() => go(addMonths(key, 1))} disabled={key >= current} className="rounded-full border border-border px-3 py-2 text-lg transition hover:border-accent disabled:opacity-30" aria-label="próximo mês">→</button>
-            <select
-              value={key}
-              onChange={(e) => go(e.target.value)}
-              className="rounded-full border border-border bg-card px-4 py-2 text-sm capitalize"
-            >
-              {[...options].reverse().map((k) => (
-                <option key={k} value={k}>{monthName(k)}</option>
-              ))}
-            </select>
-          </div>
-          {key !== current && (
-            <button onClick={() => go(current)} className="text-sm text-muted hover:text-foreground">voltar para o mês atual</button>
-          )}
+    <div className="pt-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => go(addMonths(key, -1))}
+            disabled={key <= options[0]}
+            className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-base text-foreground transition hover:border-accent hover:bg-card-2 disabled:opacity-30"
+            aria-label="mês anterior"
+          >
+            ←
+          </button>
+          <button
+            onClick={() => go(addMonths(key, 1))}
+            disabled={key >= current}
+            className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-base text-foreground transition hover:border-accent hover:bg-card-2 disabled:opacity-30"
+            aria-label="próximo mês"
+          >
+            →
+          </button>
+          <select
+            value={key}
+            onChange={(e) => go(e.target.value)}
+            className="h-10 rounded-full border border-border bg-card px-4 text-sm font-medium capitalize text-foreground outline-none transition hover:border-accent"
+          >
+            {[...options].reverse().map((k) => (
+              <option key={k} value={k} className="bg-[#182638] text-[#eef2f7]">{monthName(k)}</option>
+            ))}
+          </select>
         </div>
-      </section>
+        {key !== current && (
+          <button onClick={() => go(current)} className="rounded-full bg-[#33465d] px-4 py-2 text-xs font-medium text-[#f4f6f9] transition hover:bg-[#425a75]">
+            Voltar para o mês atual
+          </button>
+        )}
+      </div>
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -304,46 +318,46 @@ function MonthStats({ md, card, today }: { md: Dashboard; card: Dashboard["month
   const { openDay } = useOverlays();
   const elapsed = card.key === today.slice(0, 7) ? Number(today.slice(8)) : card.daysInMonth;
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-6">
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Card className="col-span-2 flex items-center gap-6">
-        <Ring value={elapsed ? card.studiedDays / elapsed : 0} size={116} stroke={11}>
-          <div className="text-2xl font-semibold tabular-nums">{card.studiedDays}/{elapsed}</div>
+        <Ring value={elapsed ? card.studiedDays / elapsed : 0} size={110} stroke={10}>
+          <div className="text-2xl font-bold text-[#f2f5f8] tabular-nums">{card.studiedDays}/{elapsed}</div>
         </Ring>
-        <div className="text-sm text-muted">
+        <div className="min-w-0 text-sm text-muted">
           dias com estudo{card.key === today.slice(0, 7) ? " até hoje" : ""}
-          {card.avgScore != null && <div className="mt-2">nota média <b className="text-foreground">{card.avgScore}</b></div>}
+          {card.avgScore != null && <div className="mt-2">nota média <b className="text-foreground tabular-nums">{card.avgScore}</b></div>}
           {HABITS.programming && card.progDelta != null && (
-            <div className={`mt-2 ${card.progDelta >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
-              {card.progDelta >= 0 ? "▲" : "▼"} {Math.abs(card.progDelta)}% de código vs mês anterior
+            <div className={`mt-2 font-medium tabular-nums ${card.progDelta >= 0 ? "text-[#69d6a0]" : "text-[#e5968e]"}`}>
+              {card.progDelta >= 0 ? "↗" : "↘"} {Math.abs(card.progDelta)}% de código vs mês anterior
             </div>
           )}
         </div>
       </Card>
-      {KEYS.map((k, i) => (
-        <Card key={k} delay={0.05 * (i + 1)} className="md:col-span-1 lg:col-span-1">
-          <div className="flex items-center gap-2 text-sm text-muted">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: HABITS[k].color }} />
-            {HABITS[k].label}
-          </div>
-          <div className="mt-2 text-3xl font-semibold" style={{ color: HABITS[k].color }}>
-            <CountUp value={md.habits[k].total} format={HABITS[k].format} />
-          </div>
-          <div className="text-xs text-muted">{md.habits[k].studiedDays} dias</div>
-        </Card>
-      ))}
-      <Card delay={0.2} className="md:col-span-1">
-        <div className="text-sm text-muted">🏅 melhor dia</div>
+      <Card delay={0.05} className="col-span-2 flex flex-col justify-center">
+        <div className="text-xs font-medium text-muted">Melhor dia do mês</div>
         {card.bestDay ? (
-          <button onClick={() => openDay(card.bestDay!.date)} className="mt-2 text-left">
-            <div className="text-3xl font-semibold">{formatDuration(card.bestDay.minutes)}</div>
-            <div className="text-xs text-muted">{brDate(card.bestDay.date)} · abrir →</div>
+          <button onClick={() => openDay(card.bestDay!.date)} className="group mt-2 flex items-baseline justify-between gap-3 text-left">
+            <div className="text-3xl font-bold tracking-[-0.03em] text-[#f2f5f8] tabular-nums">{formatDuration(card.bestDay.minutes)}</div>
+            <div className="text-xs text-muted transition group-hover:text-accent">{brDate(card.bestDay.date)} · abrir →</div>
           </button>
         ) : (
-          <div className="mt-2 text-muted">—</div>
+          <div className="mt-2 text-2xl font-semibold text-muted">—</div>
         )}
       </Card>
+      {KEYS.map((k, i) => (
+        <Card key={k} delay={0.05 * (i + 1)}>
+          <div className="flex items-center gap-2 text-sm text-muted">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: HABITS[k].color }} />
+            <span className="truncate">{HABITS[k].label}</span>
+          </div>
+          <div className="mt-2 truncate text-2xl font-bold tracking-[-0.03em] tabular-nums xl:text-[28px]" style={{ color: HABITS[k].color }}>
+            <CountUp value={md.habits[k].total} format={HABITS[k].format} />
+          </div>
+          <div className="mt-1 text-xs text-muted tabular-nums">{md.habits[k].studiedDays} dias</div>
+        </Card>
+      ))}
       {card.extra && (
-        <div className="col-span-2 md:col-span-6">
+        <div className="col-span-2 lg:col-span-4">
           <ExtraNote extra={card.extra} />
         </div>
       )}
@@ -413,15 +427,15 @@ function MonthCharts({ md, monthKey, today }: { md: Dashboard; monthKey: string;
             <li key={d.date}>
               <button
                 onClick={() => openDay(d.date)}
-                className="group flex w-full items-center gap-4 rounded-2xl border border-border bg-card px-5 py-3 text-left transition hover:border-accent/50 hover:bg-card-2"
+                className="evoluo-panel-card group flex w-full items-center gap-4 px-5 py-3.5 text-left transition hover:border-accent/40 hover:bg-card-2"
               >
-                <span className="w-10 text-lg font-semibold tabular-nums">{d.date.slice(8)}</span>
-                <span className="flex flex-wrap gap-x-3 text-xs text-muted">
+                <span className="w-10 text-lg font-bold text-[#f1f4f8] tabular-nums">{d.date.slice(8)}</span>
+                <span className="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
                   {d.dayNumber != null && <span>Day {d.dayNumber}</span>}
                   {KEYS.filter(k => habitAmount(d, k) > 0).map(k => <span key={k} style={{ color: HABITS[k].color }}>● {HABITS[k].label}: {HABITS[k].format(habitAmount(d, k))}</span>)}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm">{(d.learned || d.study || d.notes).split("\n")[0]}</span>
-                <span className="text-muted transition group-hover:translate-x-1">→</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-[#dbe3ee]">{(d.learned || d.study || d.notes).split("\n")[0]}</span>
+                <span className="text-muted transition group-hover:translate-x-1 group-hover:text-accent">→</span>
               </button>
             </li>
           ))}
@@ -477,10 +491,10 @@ function PastMetrics({ monthKey, today, days, summary }: { monthKey: string; tod
       subtitle={`Registre um dia de ${monthName(monthKey)} que ficou de fora, ou só o total de horas do mês, quando você não tem os dias exatos. Nada existente é sobrescrito.`}
     >
       <Card>
-        <div className="mb-6 inline-flex rounded-full bg-card-2 p-1">
+        <div className="mb-6 inline-flex rounded-full border border-border bg-[#102030] p-1">
           {modes.map((o) => (
-            <button key={o.k} onClick={() => setMode(o.k)} className="relative rounded-full px-4 py-1.5 text-sm" style={{ color: mode === o.k ? "var(--accent-ink)" : "var(--muted)" }}>
-              {mode === o.k && <motion.span layoutId="past-pill" className="absolute inset-0 rounded-full bg-accent" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
+            <button key={o.k} onClick={() => setMode(o.k)} className="relative rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap" style={{ color: mode === o.k ? "#ffffff" : "var(--muted)" }}>
+              {mode === o.k && <motion.span layoutId="past-pill" className="absolute inset-0 rounded-full bg-[#405976]" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
               <span className="relative">{o.label}</span>
             </button>
           ))}
@@ -491,7 +505,7 @@ function PastMetrics({ monthKey, today, days, summary }: { monthKey: string; tod
             <motion.form key="day" onSubmit={onDaySubmit} className="max-w-xl space-y-4" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
               <DayFields defaultDate={isCurrent ? today : `${monthKey}-01`} min={`${monthKey}-01`} max={end} />
               <p className="text-xs text-muted">Dias antes do último registro entram como “registro retroativo”, sem número de Day, para não bagunçar a contagem.</p>
-              <button disabled={dayPending} className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink disabled:opacity-50">
+              <button disabled={dayPending} className="rounded-full bg-[#33465d] px-6 py-2.5 text-sm font-medium text-[#f4f6f9] transition hover:bg-[#425a75] disabled:opacity-50">
                 {dayPending ? "Salvando…" : "Salvar dia"}
               </button>
               <Result state={dayState} />
@@ -524,7 +538,7 @@ function PastMetrics({ monthKey, today, days, summary }: { monthKey: string; tod
                     <span className="text-sm text-muted">Notas (opcional)</span>
                     <textarea name="notes" rows={3} className={input} placeholder="Ex.: estudei pelo curso X, sem anotar os dias" />
                   </label>
-                  <button disabled={monthPending} className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink disabled:opacity-50">
+                  <button disabled={monthPending} className="rounded-full bg-[#33465d] px-6 py-2.5 text-sm font-medium text-[#f4f6f9] transition hover:bg-[#425a75] disabled:opacity-50">
                     {monthPending ? "Salvando…" : "Salvar total do mês"}
                   </button>
                   <Result state={monthState} />
@@ -544,7 +558,7 @@ function Result({ state }: { state: NewDayState }) {
     <motion.p
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`text-sm ${state.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+      className={`text-sm ${state.ok ? "text-[#69d6a0]" : "text-[#e5968e]"}`}
     >
       {state.ok ? "✓ " : ""}
       {state.message} {state.file && <span className="font-mono text-xs text-muted">({state.file})</span>}
@@ -568,15 +582,15 @@ export function YearTab({ days, extras, today }: { days: DayLite[]; extras: Mont
   const bestMonth = yd.months.length ? yd.months.reduce((b, m) => (m.minutes > b.minutes ? m : b)) : null;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 md:px-8">
+    <div className="pt-2">
       <Section
         id="ano-resumo"
         eyebrow="Ano"
         title={
           <span className="flex flex-wrap items-baseline gap-3">
             {years.length > 1 ? (
-              <select value={year} onChange={(e) => setYear(e.target.value)} className="rounded-2xl border border-border bg-card px-3 py-1">
-                {years.map((y) => <option key={y}>{y}</option>)}
+              <select value={year} onChange={(e) => setYear(e.target.value)} className="rounded-2xl border border-border bg-card px-3 py-1 text-foreground">
+                {years.map((y) => <option key={y} className="bg-[#182638] text-[#eef2f7]">{y}</option>)}
               </select>
             ) : (
               year
@@ -586,15 +600,15 @@ export function YearTab({ days, extras, today }: { days: DayLite[]; extras: Mont
         }
         subtitle={bestMonth ? <>Melhor mês do ano: <b className="text-foreground capitalize">{monthName(bestMonth.key)}</b> ({formatHours(bestMonth.minutes)}).</> : undefined}
       >
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {[
             { l: "horas de estudo", v: yd.overall.totalMinutes, f: formatHours, c: "var(--accent)" },
             ...KEYS.map(k => ({ l: HABITS[k].label, v: yd.habits[k].total, f: HABITS[k].format, c: HABITS[k].color })),
-            { l: "dias estudados", v: yd.overall.studiedDays, f: (n: number) => `${Math.round(n)}`, c: "var(--accent)" },
+            { l: "dias estudados", v: yd.overall.studiedDays, f: (n: number) => `${Math.round(n)}`, c: "var(--read)" },
           ].map((s, i) => (
             <Card key={s.l} delay={i * 0.05}>
-              <div className="text-3xl font-semibold md:text-4xl" style={{ color: s.c }}><CountUp value={s.v} format={s.f} /></div>
-              <div className="text-sm text-muted">{s.l}</div>
+              <div className="truncate text-2xl font-bold tracking-[-0.03em] tabular-nums xl:text-3xl" style={{ color: s.c }}><CountUp value={s.v} format={s.f} /></div>
+              <div className="mt-1 truncate text-xs text-muted">{s.l}</div>
             </Card>
           ))}
         </div>

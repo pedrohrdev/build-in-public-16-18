@@ -177,7 +177,7 @@ export function Summary({ data }: { data: Dashboard }) {
             <Reveal key={k} delay={0.1 + i * 0.08} className="md:col-span-2">
               <motion.div
                 whileHover={{ y: -4 }}
-                className="group block rounded-3xl border border-border bg-card p-5 transition-shadow hover:shadow-[0_18px_50px_-20px_var(--glow)]"
+                className="evoluo-panel-card group block p-5 transition-shadow hover:shadow-[0_18px_50px_-20px_var(--glow)]"
               >
                 <div className="flex items-center justify-between text-sm text-muted">
                   <span className="flex items-center gap-2">
@@ -234,13 +234,13 @@ export function AllDays({ data, from, to }: { data: Dashboard; from?: string; to
       subtitle="Passe o mouse para ver os números, clique para abrir o dia completo."
     >
       <Card>
-        <div className="mb-6 flex flex-wrap gap-2">
+        <div className="mb-6 flex flex-wrap gap-1.5 rounded-full border border-border bg-[#102030] p-1 w-fit">
           {opts.map((o) => (
             <button
               key={o.k}
               onClick={() => setFilter(o.k)}
-              className="relative rounded-full px-4 py-1.5 text-sm transition-colors"
-              style={{ color: filter === o.k ? "var(--accent-ink)" : "var(--muted)" }}
+              className="relative rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors"
+              style={{ color: filter === o.k ? "#0d1b2a" : "var(--muted)" }}
             >
               {filter === o.k && (
                 <motion.span layoutId="heat-pill" className="absolute inset-0 rounded-full" style={{ background: o.color }} transition={{ type: "spring", stiffness: 400, damping: 32 }} />
@@ -471,30 +471,30 @@ export function Months({ data }: { data: Dashboard }) {
         </span>
       }
     >
-      <div className="relative -mx-4 md:-mx-8">
-      <div className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background to-transparent transition-opacity ${edges.start ? "opacity-0" : "opacity-100"}`} />
-      <div className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-background to-transparent transition-opacity ${edges.end ? "opacity-0" : "opacity-100"}`} />
-      <div ref={scroller} onScroll={updateEdges} className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 md:scroll-px-8 md:px-8">
+      <div className="relative -mx-2 md:-mx-4">
+      <div className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#0d1b2a] to-transparent transition-opacity ${edges.start ? "opacity-0" : "opacity-100"}`} />
+      <div className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#0d1b2a] to-transparent transition-opacity ${edges.end ? "opacity-0" : "opacity-100"}`} />
+      <div ref={scroller} onScroll={updateEdges} className="no-scrollbar flex snap-x snap-mandatory scroll-px-2 gap-4 overflow-x-auto px-2 pb-4 md:scroll-px-4 md:px-4">
         {months.map((m, i) => {
           const [y, mo] = m.key.split("-").map(Number);
           const offset = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay();
           return (
             <motion.article
               key={m.key}
-              className="w-[85vw] max-w-sm shrink-0 snap-start rounded-3xl border border-border bg-card p-6"
+              className="evoluo-panel-card w-[85vw] max-w-sm shrink-0 snap-start p-6"
               initial={{ opacity: 0, x: 60 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.6, delay: i * 0.08, ease: EASE }}
             >
-              <div className="flex items-start justify-between">
-                <h3 className="text-2xl font-semibold capitalize">{monthName(m.key)}</h3>
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-2xl font-bold tracking-[-0.03em] text-[#f1f4f8] capitalize">{monthName(m.key)}</h3>
                 {HABITS.programming && m.progDelta != null && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${m.progDelta >= 0 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-red-500/15 text-red-700 dark:text-red-400"}`}
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums whitespace-nowrap ${m.progDelta >= 0 ? "bg-[#54cf98]/15 text-[#69d6a0]" : "bg-[#e5968e]/15 text-[#e5968e]"}`}
                     title="programação vs mês anterior"
                   >
-                    {m.progDelta >= 0 ? "▲" : "▼"} {Math.abs(m.progDelta)}%
+                    {m.progDelta >= 0 ? "↗" : "↘"} {Math.abs(m.progDelta)}%
                   </span>
                 )}
               </div>
@@ -689,19 +689,13 @@ export function Fab({ logged }: { logged: boolean }) {
   return (
     <motion.button
       onClick={openNew}
-      className="fixed right-5 bottom-5 z-30 flex items-center gap-2 rounded-full bg-accent px-5 py-3.5 text-sm font-medium text-accent-ink shadow-[0_12px_40px_-8px_var(--glow)]"
-      initial={{ scale: 0, opacity: 0 }}
+      className="fixed right-6 bottom-6 z-30 flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink shadow-[0_12px_36px_-8px_rgba(0,0,0,0.55)] transition hover:brightness-105 whitespace-nowrap"
+      initial={{ scale: 0.9, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      transition={{ delay: 1.4, type: "spring", stiffness: 300, damping: 20 }}
+      whileHover={{ scale: 1.03 }}
+      whileTap={{ scale: 0.96 }}
+      transition={{ duration: 0.25, ease: EASE }}
     >
-      {!logged && (
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent-ink)] opacity-60" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--accent-ink)]" />
-        </span>
-      )}
       {logged ? "+ Registrar dia" : "Registrar hoje"}
     </motion.button>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
-import { motion } from "motion/react";
 import type { Dashboard } from "@/lib/dashboard";
 import { habitAmount } from "@/lib/preferences";
 import { addDays, formatDuration, formatHours, longDate } from "@/lib/format";
@@ -16,7 +15,6 @@ function Glyph({ name }: { name: string }) {
   if (name === "programming") return <svg viewBox="0 0 24 24" {...p}><path d="m8 5-7 7 7 7M16 5l7 7-7 7" /></svg>;
   if (name === "english") return <span className="home-flag" aria-hidden="true">EN</span>;
   if (name === "reading") return <svg viewBox="0 0 24 24" {...p}><path d="M12 7c-2-2-5-2-9-1v13c4-1 7-1 9 1 2-2 5-2 9-1V6c-4-1-7-1-9 1ZM12 7v13" /></svg>;
-  if (name === "settings") return <svg viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>;
   return <svg viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
 }
 
@@ -25,7 +23,7 @@ function greeting() {
   return hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
 }
 
-export function HomeDashboard({ data, onCustomize, onSignOut }: { data: Dashboard; onCustomize: () => void; onSignOut: () => void }) {
+export function HomeDashboard({ data }: { data: Dashboard }) {
   const prefs = usePreferences();
   const habits = useHabits();
   const { openDay, openNew } = useOverlays();
@@ -48,23 +46,8 @@ export function HomeDashboard({ data, onCustomize, onSignOut }: { data: Dashboar
   const name = prefs.name || "aí";
   const userInitial = (prefs.name || "E").trim().slice(0, 1).toUpperCase();
 
-  return <div className="evoluo-layout">
-    <aside className="evoluo-sidebar" aria-label="Navegação do Evoluo">
-      <a className="evoluo-brand" href="#hoje" aria-label="Evoluo, início"><span>e.</span><b>evoluo.</b></a>
-      <div className="evoluo-nav-caption">ACOMPANHAMENTO</div>
-      <nav className="evoluo-nav">
-        {[{ id: "hoje", label: "Início", glyph: "home" }, { id: "mes", label: "Mês", glyph: "calendar" }, { id: "ano", label: "Ano", glyph: "chart" }, { id: "habitos", label: "Hábitos", glyph: "habit" }].map((item, i) => <a key={item.id} href={i === 0 ? "#hoje" : `#${item.id}`} className={i === 0 ? "active" : ""}><span className="evoluo-nav-icon"><NavGlyph name={item.glyph}/></span>{item.label}</a>)}
-      </nav>
-      <div className="evoluo-side-bottom">
-        <button onClick={onCustomize}><Glyph name="settings"/>Personalizar</button>
-        <button onClick={onSignOut}><NavGlyph name="exit"/>Sair</button>
-      </div>
-    </aside>
-    <nav className="evoluo-mobile-nav" aria-label="Navegação principal">
-      {[{ id: "hoje", label: "Início", glyph: "home" }, { id: "mes", label: "Mês", glyph: "calendar" }, { id: "ano", label: "Ano", glyph: "chart" }, { id: "habitos", label: "Hábitos", glyph: "habit" }].map((item, i) => <a key={item.id} href={i === 0 ? "#hoje" : `#${item.id}`} className={i === 0 ? "active" : ""}><NavGlyph name={item.glyph}/><span>{item.label}</span></a>)}
-      <button onClick={onCustomize}><Glyph name="settings"/><span>Perfil</span></button>
-    </nav>
-    <main className="evoluo-main">
+  return (
+    <>
       <header className="evoluo-header">
         <div><h1>{greeting()}, {name}.</h1><p>{longDate(today)} <span>·</span> Continue evoluindo.</p></div>
         <div className="evoluo-account"><span className="evoluo-streak"><b>✓</b> Sequência: {data.overall.currentStreak} dias</span><button className="evoluo-avatar" aria-label="Conta de usuário">{userInitial}</button></div>
@@ -112,21 +95,17 @@ export function HomeDashboard({ data, onCustomize, onSignOut }: { data: Dashboar
         const delta = prior ? Math.round((recent - prior) / prior * 100) : null;
         return <article key={key} className="evoluo-summary-card"><span className="evoluo-habit-icon"><Glyph name={key}/></span><h3>{cfg.label}</h3><strong>{cfg.unit === "min" ? formatHours(stat.total) : cfg.format(stat.total)}</strong>{delta != null && <span className={`evoluo-summary-change ${delta < 0 ? "negative" : ""}`}>{delta >= 0 ? "↑" : "↓"} {Math.abs(delta)}%</span>}<div className="evoluo-spark" aria-label="Tendência mensal">{trend.map((v, i) => <i key={i} style={{ height: `${Math.max(8, v / max * 100)}%` }}/>)}</div></article>;
       })}</div></section>
-    </main>
-  </div>;
+    </>
+  );
 }
 
 function Metric({ value, label, icon }: { value: string; label: string; icon: string }) { return <div className="evoluo-metric"><NavGlyph name={icon}/><strong>{value}</strong><span>{label}</span></div>; }
 function NavGlyph({ name }: { name: string }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  if (name === "home") return <svg viewBox="0 0 24 24" {...p}><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>;
-  if (name === "calendar") return <svg viewBox="0 0 24 24" {...p}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg>;
   if (name === "chart") return <svg viewBox="0 0 24 24" {...p}><path d="M3 20h18M5 16l5-5 4 3 6-8M16 6h4v4"/></svg>;
-  if (name === "habit") return <svg viewBox="0 0 24 24" {...p}><path d="M12 21V11M12 13C6 13 4 9 4 4c5 0 8 3 8 9Zm0 4c0-5 3-8 8-8 0 5-3 8-8 8Z"/></svg>;
   if (name === "target") return <svg viewBox="0 0 24 24" {...p}><circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4"/><path d="m21 3-8 8m3-8h5v5"/></svg>;
   if (name === "play") return <svg viewBox="0 0 24 24" {...p}><path d="m8 5 12 7-12 7Z"/></svg>;
   if (name === "edit") return <svg viewBox="0 0 24 24" {...p}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>;
-  if (name === "exit") return <svg viewBox="0 0 24 24" {...p}><path d="M10 17l5-5-5-5m5 5H3m9-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/></svg>;
   if (name === "trophy") return <svg viewBox="0 0 24 24" {...p}><path d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0Zm0 2H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg>;
   if (name === "flame") return <svg viewBox="0 0 24 24" {...p}><path d="M12 22a8 8 0 0 0 8-8c0-4-3-6-4-9-2 2-2 4-2 5-3-2-4-5-4-8-1 4-6 7-6 13a8 8 0 0 0 8 7Z"/><path d="M12 22a4 4 0 0 0 4-4c0-2-1-3-2-4-1 2-2 2-3 3-1-1-1-2-1-3-2 2-2 3-2 4a4 4 0 0 0 4 4Z"/></svg>;
   if (name === "bars") return <svg viewBox="0 0 24 24" {...p}><path d="M4 20v-7h4v7Zm6 0V5h4v15Zm6 0V9h4v11Z"/></svg>;

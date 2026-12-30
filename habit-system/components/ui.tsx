@@ -66,14 +66,14 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-8 py-16 md:py-24">
-      <Reveal className="mb-8 md:mb-10">
-        <div className="mb-3 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-muted uppercase">
+    <section id={id} className="scroll-mt-8 py-8 md:py-10">
+      <Reveal className="mb-5 md:mb-6">
+        <div className="mb-2 flex items-center gap-2 text-xs font-medium tracking-[0.08em] text-muted">
           <span className="h-2 w-2 rounded-full" style={{ background: color ?? "var(--accent)" }} />
           {eyebrow}
         </div>
-        <h2 className="text-3xl font-semibold tracking-tight text-balance md:text-5xl">{title}</h2>
-        {subtitle && <p className="mt-3 max-w-2xl text-muted">{subtitle}</p>}
+        <h2 className="text-2xl font-bold tracking-[-0.03em] text-[#f1f4f8] text-balance md:text-[2rem]">{title}</h2>
+        {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-[#bac5d2] md:text-[15px]">{subtitle}</p>}
       </Reveal>
       {children}
     </section>
@@ -82,7 +82,7 @@ export function Section({
 
 export function Card({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
   return (
-    <Reveal delay={delay} className={`min-w-0 rounded-3xl border border-border bg-card p-5 md:p-6 ${className}`}>
+    <Reveal delay={delay} className={`evoluo-panel-card min-w-0 p-5 md:p-6 ${className}`}>
       {children}
     </Reveal>
   );
@@ -132,7 +132,7 @@ export function ScrollProgress() {
   return (
     <motion.div
       className="fixed inset-x-0 top-0 z-50 h-[3px] origin-left"
-      style={{ scaleX, background: "linear-gradient(90deg, var(--prog), var(--accent), var(--eng))" }}
+      style={{ scaleX, background: "linear-gradient(90deg, var(--prog), var(--accent), var(--read))" }}
     />
   );
 }
@@ -157,7 +157,7 @@ export function Tooltip({ tip, containerWidth }: { tip: TipState; containerWidth
   const flip = tip.x > containerWidth - 180;
   return (
     <div
-      className="pointer-events-none absolute z-20 min-w-36 rounded-xl border border-border bg-card/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
+      className="pointer-events-none absolute z-20 min-w-36 rounded-xl border border-border bg-[#132234]/95 px-3 py-2 text-xs text-foreground shadow-xl backdrop-blur"
       style={{
         left: tip.x,
         top: tip.y,

@@ -40,7 +40,7 @@ export function OverlayProvider({ days, today, children }: { days: DayLite[]; to
 function Backdrop({ onClose }: { onClose: () => void }) {
   return (
     <motion.div
-      className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-40 bg-[#050d17]/65 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -97,7 +97,7 @@ function DayModal({
       <motion.div
         role="dialog"
         aria-modal
-        className="fixed inset-x-3 top-[6vh] bottom-[6vh] z-50 mx-auto flex max-w-2xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl"
+        className="fixed inset-x-3 top-[6vh] bottom-[6vh] z-50 mx-auto flex max-w-2xl flex-col overflow-hidden rounded-[22px] border border-border bg-[#132234] text-foreground shadow-2xl"
         initial={{ opacity: 0, y: 40, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 30, scale: 0.97 }}
@@ -194,7 +194,7 @@ function Block({ label, children }: { label: string; children: ReactNode }) {
 /* ------------------------------------------------------- registrar dia */
 
 export const input =
-  "w-full rounded-xl border border-border bg-card-2 px-3 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-4 focus:ring-[var(--glow)]";
+  "w-full rounded-xl border border-border bg-[#102030] px-3.5 py-2.5 text-sm text-foreground placeholder:text-faint outline-none transition focus:border-accent focus:ring-2 focus:ring-[var(--glow)]";
 
 function NewDayDrawer({ today, onClose }: { today: string; onClose: () => void }) {
   const { createDay } = useCloud();
@@ -222,7 +222,7 @@ function NewDayDrawer({ today, onClose }: { today: string; onClose: () => void }
     <>
       <Backdrop onClose={onClose} />
       <motion.aside
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-y-auto border-l border-border bg-card p-6 shadow-2xl"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-y-auto border-l border-border bg-[#132234] p-6 text-foreground shadow-2xl"
         initial={{ x: "100%" }}
         animate={{ x: 0 }}
         exit={{ x: "100%" }}
@@ -255,12 +255,12 @@ function NewDayDrawer({ today, onClose }: { today: string; onClose: () => void }
               <motion.button
                 whileTap={{ scale: 0.97 }}
                 disabled={pending}
-                className="w-full rounded-xl bg-accent py-3 text-sm font-medium text-accent-ink transition disabled:opacity-50"
+                className="w-full rounded-full bg-accent py-3 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-50"
               >
                 {pending ? "Salvando…" : "Salvar dia"}
               </motion.button>
               {state && !state.ok && (
-                <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="text-sm text-red-600 dark:text-red-400">
+                <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="text-sm text-[#e5968e]">
                   {state.message}
                 </motion.p>
               )}

@@ -43,70 +43,129 @@ export function SettingsPage({
   }
 
   return (
-    <section className="settings-page mx-auto w-full max-w-4xl px-4 pb-16 pt-9 md:px-8 md:pt-12">
-      <header className="mb-9 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-7">
+    <section className="settings-page mx-auto w-full max-w-4xl pb-12 pt-2">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="mb-2 text-sm text-muted">Conta e preferências</p>
-          <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold tracking-tight outline-none md:text-4xl">Personalizar</h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">Ajuste como o Evoluo se apresenta e quais informações ele mostra.</p>
+          <p className="mb-1.5 text-xs font-medium tracking-[0.06em] text-muted">Conta e preferências</p>
+          <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold tracking-[-0.03em] text-[#f1f4f8] outline-none md:text-4xl">
+            Personalizar
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#bac5d2]">
+            Ajuste como o Evoluo se apresenta e quais informações ele mostra.
+          </p>
         </div>
-        {!firstRun && <button type="button" onClick={onClose} className="rounded-lg border border-border px-3.5 py-2 text-sm text-muted transition hover:border-accent/50 hover:text-foreground">Voltar ao painel</button>}
+        {!firstRun && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-[#33465d] px-4 py-2 text-sm font-medium text-[#f4f6f9] transition hover:bg-[#425a75] whitespace-nowrap"
+          >
+            Voltar ao painel
+          </button>
+        )}
       </header>
 
-      <form onSubmit={handleSubmit} className="space-y-9">
-        <section aria-labelledby="settings-profile-title">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <section aria-labelledby="settings-profile-title" className="evoluo-panel-card p-5 sm:p-6">
           <div className="mb-4">
-            <h2 id="settings-profile-title" className="text-lg font-semibold">Perfil</h2>
-            <p className="mt-1 text-sm text-muted">Informações que aparecem no seu painel.</p>
+            <h2 id="settings-profile-title" className="text-lg font-bold tracking-[-0.02em] text-[#f0f3f7]">Perfil</h2>
+            <p className="mt-1 text-sm text-[#bac5d2]">Informações que aparecem no seu painel.</p>
           </div>
-          <div className="divide-y divide-border border-y border-border">
+          <div className="divide-y divide-border border-t border-border">
             <label className="grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,360px)] sm:items-center sm:gap-8">
-              <span><strong className="block text-sm font-medium">Nome de exibição</strong><small className="mt-1 block text-xs text-muted">Usado para personalizar a mensagem inicial.</small></span>
-              <input className={input} maxLength={60} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} autoComplete="given-name" placeholder="Seu nome" />
+              <span>
+                <strong className="block text-sm font-medium text-[#f0f3f7]">Nome de exibição</strong>
+                <small className="mt-1 block text-xs text-muted">Usado para personalizar a mensagem inicial.</small>
+              </span>
+              <input
+                className={input}
+                maxLength={60}
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                autoComplete="given-name"
+                placeholder="Seu nome"
+              />
             </label>
-            <div className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,360px)] sm:items-center sm:gap-8">
-              <div><strong className="block text-sm font-medium">Atividade do GitHub</strong><small className="mt-1 block text-xs text-muted">Mostra commits e atividade do perfil já configurado para o Evoluo.</small></div>
-              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm">
+            <div className="grid gap-3 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,360px)] sm:items-center sm:gap-8">
+              <div>
+                <strong className="block text-sm font-medium text-[#f0f3f7]">Atividade do GitHub</strong>
+                <small className="mt-1 block text-xs text-muted">Mostra commits e atividade do perfil já configurado para o Evoluo.</small>
+              </div>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-[#102030] px-3.5 py-2.5 text-sm text-foreground">
                 <span>{draft.github ? "Mostrar atividade" : "Ocultar atividade"}</span>
-                <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={draft.github} onChange={(event) => setDraft({ ...draft, github: event.target.checked })} />
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--accent)]"
+                  checked={draft.github}
+                  onChange={(event) => setDraft({ ...draft, github: event.target.checked })}
+                />
               </label>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="settings-appearance-title">
+        <section aria-labelledby="settings-appearance-title" className="evoluo-panel-card p-5 sm:p-6">
           <div className="mb-4">
-            <h2 id="settings-appearance-title" className="text-lg font-semibold">Aparência</h2>
-            <p className="mt-1 text-sm text-muted">O tema disponível atualmente no Evoluo.</p>
+            <h2 id="settings-appearance-title" className="text-lg font-bold tracking-[-0.02em] text-[#f0f3f7]">Aparência</h2>
+            <p className="mt-1 text-sm text-[#bac5d2]">Visual unificado em todo o Evoluo.</p>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-y border-border py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
             <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-[#08080c] text-[#aeb1ff]">◐</span>
-              <span><strong className="block text-sm font-medium">Tema escuro</strong><small className="mt-1 block text-xs text-muted">Aparência padrão do Evoluo.</small></span>
+              <span aria-hidden="true" className="flex h-10 w-10 overflow-hidden rounded-xl border border-border">
+                <span className="h-full w-1/3 bg-white" />
+                <span className="h-full w-2/3 bg-[#0d1b2a]" />
+              </span>
+              <span>
+                <strong className="block text-sm font-medium text-[#f0f3f7]">Evoluo Navy</strong>
+                <small className="mt-1 block text-xs text-muted">Navegação clara com painel azul-marinho em todas as abas.</small>
+              </span>
             </div>
-            <span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">Ativo</span>
+            <span className="text-xs font-medium text-[#69d6a0]">Ativo</span>
           </div>
         </section>
 
-        <section aria-labelledby="settings-preferences-title">
+        <section aria-labelledby="settings-preferences-title" className="evoluo-panel-card p-5 sm:p-6">
           <div className="mb-4">
-            <h2 id="settings-preferences-title" className="text-lg font-semibold">Preferências</h2>
-            <p className="mt-1 text-sm text-muted">Sincronização e uma cópia dos seus dados.</p>
+            <h2 id="settings-preferences-title" className="text-lg font-bold tracking-[-0.02em] text-[#f0f3f7]">Preferências</h2>
+            <p className="mt-1 text-sm text-[#bac5d2]">Sincronização e uma cópia dos seus dados.</p>
           </div>
-          <div className="border-y border-border py-4">
+          <div className="border-t border-border pt-4">
             <div className="mb-4 flex items-center justify-between gap-4">
-              <span><strong className="block text-sm font-medium">Sincronização na nuvem</strong><small className="mt-1 block text-xs text-muted">Registros e preferências são salvos na sua conta.</small></span>
-              <span className={`flex shrink-0 items-center gap-2 text-xs ${syncError ? "text-amber-300" : "text-emerald-400"}`}><span className={`h-1.5 w-1.5 rounded-full ${syncError ? "bg-amber-300" : "bg-emerald-400"}`} />{syncError ? "Verificar conexão" : "Ativa"}</span>
+              <span>
+                <strong className="block text-sm font-medium text-[#f0f3f7]">Sincronização na nuvem</strong>
+                <small className="mt-1 block text-xs text-muted">Registros e preferências são salvos na sua conta.</small>
+              </span>
+              <span className={`shrink-0 text-xs font-medium ${syncError ? "text-amber-300" : "text-[#69d6a0]"}`}>
+                {syncError ? "Verificar conexão" : "Ativa"}
+              </span>
             </div>
             {syncError && <p className="mb-4 text-xs text-amber-300">{syncError}</p>}
             <BackupPanel />
           </div>
         </section>
 
-        {(error || saved) && <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-red-400" : "text-emerald-400"}`}>{error || "Preferências salvas."}</p>}
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-5">
-          {!firstRun && <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2.5 text-sm text-muted transition hover:text-foreground">Cancelar</button>}
-          <button type="submit" disabled={pending} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">{pending ? "Salvando…" : firstRun ? "Salvar e abrir o Evoluo" : "Salvar alterações"}</button>
+        {(error || saved) && (
+          <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-[#e5968e]" : "text-[#69d6a0]"}`}>
+            {error || "Preferências salvas."}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          {!firstRun && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-border px-5 py-2.5 text-sm font-medium text-muted transition hover:border-accent/40 hover:text-foreground whitespace-nowrap"
+            >
+              Cancelar
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:cursor-wait disabled:opacity-60 whitespace-nowrap"
+          >
+            {pending ? "Salvando…" : firstRun ? "Salvar e abrir o Evoluo" : "Salvar alterações"}
+          </button>
         </div>
       </form>
     </section>
