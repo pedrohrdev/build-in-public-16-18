@@ -49,6 +49,43 @@ service cloud.firestore {
     }
 
     // ----------------------------------------------------------- validators
+    function isValidHabit(h) {
+      return h is map
+        && h.keys().hasAll(['id', 'label', 'unit', 'enabled'])
+        && h.keys().hasOnly(['id', 'label', 'unit', 'enabled'])
+        && h.id is string && h.id.size() >= 1 && h.id.size() <= 60
+        && h.id.matches('^(programming|english|reading|custom-[a-z0-9-]{1,50})$')
+        && h.label is string && h.label.size() >= 1 && h.label.size() <= 40
+        && h.unit in ['boolean', 'min', 'pages', 'count', 'liters', 'km', 'steps', 'calories', 'kg', 'currency', 'percent', 'rating']
+        && h.enabled is bool;
+    }
+
+    function isValidHabitAt(list, idx) {
+      return list.size() <= idx || isValidHabit(list[idx]);
+    }
+
+    function isValidHabitsChunk(list, offset) {
+      return isValidHabitAt(list, offset)
+        && isValidHabitAt(list, offset + 1)
+        && isValidHabitAt(list, offset + 2)
+        && isValidHabitAt(list, offset + 3)
+        && isValidHabitAt(list, offset + 4)
+        && isValidHabitAt(list, offset + 5)
+        && isValidHabitAt(list, offset + 6)
+        && isValidHabitAt(list, offset + 7)
+        && isValidHabitAt(list, offset + 8)
+        && isValidHabitAt(list, offset + 9);
+    }
+
+    function isValidHabitsList(list) {
+      return list is list
+        && list.size() >= 1
+        && list.size() <= 30
+        && isValidHabitsChunk(list, 0)
+        && isValidHabitsChunk(list, 10)
+        && isValidHabitsChunk(list, 20);
+    }
+
     function isValidPreferences(data, userId) {
       return data.keys().hasAll(['ownerId', 'version', 'name', 'github', 'configured', 'habits', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'version', 'name', 'github', 'configured', 'habits', 'createdAt', 'updatedAt'])
@@ -59,7 +96,7 @@ service cloud.firestore {
         && data.name is string && data.name.size() <= 60
         && data.github is bool
         && data.configured is bool
-        && data.habits is list && data.habits.size() >= 1 && data.habits.size() <= 30 && data.habits[0] is map
+        && isValidHabitsList(data.habits)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -233,9 +270,10 @@ service cloud.firestore {
         && data.year is int && data.year >= 2000 && data.year <= 2100
         && isValidDateId(data.startDate)
         && isValidDateId(data.endDate)
+        && data.endDate >= data.startDate
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
         && isOptId(data.parentGoalId)
-        && (data.parentGoalId == null || data.parentGoalId != goalId)
+        && (data.parentGoalId == null || (data.parentGoalId != goalId && isValidParentGoal(userId, goalId, data.parentGoalId)))
         && data.status in ['not_started', 'in_progress', 'completed', 'paused']
         && data.trackingType in ['percentage', 'quantitative']
         && data.progress is number && data.progress >= 0 && data.progress <= 100
@@ -252,6 +290,13 @@ service cloud.firestore {
     function isGoalOwner(userId, goalId) {
       let parent = get(/databases/$(database)/documents/users/$(userId)/goals/$(goalId));
       return parent != null && parent.data.ownerId == request.auth.uid;
+    }
+
+    function isValidParentGoal(userId, goalId, parentGoalId) {
+      let parent = get(/databases/$(database)/documents/users/$(userId)/goals/$(parentGoalId));
+      return parent != null
+        && parent.data.ownerId == request.auth.uid
+        && parent.data.parentGoalId != goalId;
     }
 
     function isValidGoalTask(data, userId, goalId) {

@@ -55,8 +55,11 @@ class CloudErrorBoundary extends Component<{ children: ReactNode }, { error: Err
     if (!this.state.error) return this.props.children;
     let detail = this.state.error.message;
     try {
-      const parsed = JSON.parse(detail) as { error?: string; operationType?: string; path?: string };
-      if (parsed.error) detail = `${parsed.error} (${parsed.operationType ?? "op"} em ${parsed.path ?? "—"})`;
+      const parsed = JSON.parse(detail) as { message?: string; code?: string; operationType?: string; path?: string };
+      if (parsed.message) {
+        const codePart = parsed.code && parsed.code !== "unknown" ? ` [${parsed.code}]` : "";
+        detail = `${parsed.message}${codePart} (${parsed.operationType ?? "op"} em ${parsed.path ?? "—"})`;
+      }
     } catch {
       // plain error message
     }

@@ -3,9 +3,15 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const GITHUB_USER = process.env.GITHUB_USER ?? "pedrohrdev";
+import { isSafeGithubUrl, resolveGithubUsername, sanitizeGithubError } from "./security";
+
 const TTL = 30 * 60 * 1000; // 30 min
 const CACHE_FILE = path.join(process.cwd(), "data", "github-cache.json");
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function getConfiguredGithubUser(): string {
+  return resolveGithubUsername(process.env.GITHUB_USER, "pedrohrdev");
+}
 
 export type Commit = {
   sha: string;
@@ -41,6 +47,7 @@ export type GithubData = {
 
 type Cache = { key: string; fetchedAt: string; commits: Commit[]; createdAt: string | null; contributions: Contributions | null };
 let memory: Cache | null = null;
+let inflight: Promise<GithubData> | null = null;
 
 type SearchItem = {
   sha: string;
@@ -55,10 +62,17 @@ const headers = (token: string | undefined) => ({
   ...(token ? { Authorization: `Bearer ${token}` } : {}),
 });
 
-async function accountCreatedAt(token: string | undefined): Promise<string> {
-  const res = await fetch(`https://api.github.com/users/${GITHUB_USER}`, { headers: headers(token), signal: AbortSignal.timeout(10_000), cache: "no-store" });
+async function accountCreatedAt(user: string, token: string | undefined): Promise<string> {
+  const res = await fetch(`https://api.github.com/users/${encodeURIComponent(user)}`, {
+    headers: headers(token),
+    signal: AbortSignal.timeout(10_000),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error(`GitHub respondeu ${res.status} ao buscar o perfil.`);
-  return ((await res.json()) as { created_at: string }).created_at.slice(0, 10);
+  const created = ((await res.json()) as { created_at?: unknown }).created_at;
+  const iso = typeof created === "string" ? created.slice(0, 10) : "";
+  if (!ISO_DATE_RE.test(iso)) throw new Error("Data de criação do perfil inválida.");
+  return iso;
 }
 
 const CC_FIELDS = `contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
@@ -75,21 +89,24 @@ type CC = {
   restrictedContributionsCount: number;
 };
 
-async function graphql<T>(query: string, token: string): Promise<T> {
+async function graphql<T>(query: string, variables: Record<string, string>, token: string): Promise<T> {
   const res = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: { ...headers(token), "Content-Type": "application/json" },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, variables }),
     signal: AbortSignal.timeout(15_000),
     cache: "no-store",
   });
   const json = (await res.json()) as { data?: T; errors?: { message: string }[] };
-  if (!res.ok || !json.data) throw new Error(json.errors?.[0]?.message ?? `GitHub respondeu ${res.status}.`);
+  if (!res.ok || !json.data) throw new Error(`GitHub respondeu ${res.status}.`);
   return json.data;
 }
 
 // O GitHub só devolve até 1 ano por consulta: busca em janelas de 1 ano desde a criação da conta
-async function fetchContributions(since: string, until: string, token: string): Promise<Contributions> {
+async function fetchContributions(user: string, since: string, until: string, token: string): Promise<Contributions> {
+  if (!ISO_DATE_RE.test(since) || !ISO_DATE_RE.test(until)) {
+    throw new Error("Intervalo de datas inválido.");
+  }
   const windows: [string, string][] = [];
   for (let from = since; from <= until; ) {
     const next = new Date(Date.parse(from) + 364 * 86400000).toISOString().slice(0, 10);
@@ -101,8 +118,9 @@ async function fetchContributions(since: string, until: string, token: string): 
     .map(([f, t], i) => `w${i}: contributionsCollection(from: "${f}T00:00:00Z", to: "${t}T23:59:59Z") { ${CC_FIELDS} }`)
     .join("\n");
   const data = await graphql<{ user: Record<string, CC> & { lastYear: { contributionCalendar: { totalContributions: number } } } }>(
-    `query { user(login: "${GITHUB_USER}") { ${aliases}
+    `query($login: String!) { user(login: $login) { ${aliases}
       lastYear: contributionsCollection { contributionCalendar { totalContributions } } } }`,
+    { login: user },
     token,
   );
   const out: Contributions = { days: [], total: 0, lastYear: data.user.lastYear.contributionCalendar.totalContributions, commits: 0, pullRequests: 0, issues: 0, reviews: 0, repositories: 0, restricted: 0 };
@@ -127,8 +145,8 @@ async function fetchContributions(since: string, until: string, token: string): 
   return out;
 }
 
-async function searchPage(from: string, to: string, page: number, token: string | undefined) {
-  const q = encodeURIComponent(`author:${GITHUB_USER} author-date:${from}..${to}`);
+async function searchPage(user: string, from: string, to: string, page: number, token: string | undefined) {
+  const q = encodeURIComponent(`author:${user} author-date:${from}..${to}`);
   const res = await fetch(`https://api.github.com/search/commits?q=${q}&sort=author-date&order=desc&per_page=100&page=${page}`, {
     headers: headers(token),
     signal: AbortSignal.timeout(10_000),
@@ -140,16 +158,16 @@ async function searchPage(from: string, to: string, page: number, token: string 
 }
 
 // A busca devolve no máximo 1000 resultados por consulta: se passar disso, divide o período ao meio.
-async function fetchRange(from: string, to: string, token: string | undefined): Promise<SearchItem[]> {
-  const first = await searchPage(from, to, 1, token);
+async function fetchRange(user: string, from: string, to: string, token: string | undefined): Promise<SearchItem[]> {
+  const first = await searchPage(user, from, to, 1, token);
   if (first.total_count > 1000 && from < to) {
     const mid = new Date((Date.parse(from) + Date.parse(to)) / 2).toISOString().slice(0, 10);
     const next = new Date(Date.parse(mid) + 86400000).toISOString().slice(0, 10);
-    return [...(await fetchRange(from, mid, token)), ...(await fetchRange(next, to, token))];
+    return [...(await fetchRange(user, from, mid, token)), ...(await fetchRange(user, next, to, token))];
   }
   const items = [...first.items];
   const pages = Math.min(10, Math.ceil(first.total_count / 100));
-  for (let p = 2; p <= pages; p++) items.push(...(await searchPage(from, to, p, token)).items);
+  for (let p = 2; p <= pages; p++) items.push(...(await searchPage(user, from, to, p, token)).items);
   return items;
 }
 
@@ -161,7 +179,7 @@ function toCommit(i: SearchItem): Commit {
     time: iso.slice(11, 16),
     repo: i.repository.full_name,
     message: i.commit.message.split("\n")[0],
-    url: i.html_url,
+    url: isSafeGithubUrl(i.html_url) ? i.html_url : "https://github.com",
   };
 }
 
@@ -174,38 +192,65 @@ function readDisk(): Cache | null {
 }
 
 export async function loadGithub(until: string): Promise<GithubData> {
-  const token = process.env.GITHUB_TOKEN || undefined;
-  const key = `${GITHUB_USER}|${until}|${token ? "auth" : "anon"}|v2`;
-  const cached = memory?.key === key ? memory : readDisk();
-  const fresh = cached?.key === key && Date.now() - Date.parse(cached.fetchedAt) < TTL;
-  const base = { user: GITHUB_USER, authenticated: !!token };
-  if (fresh && cached) return { ...base, ...pick(cached), error: null };
-
+  let user: string;
   try {
-    const createdAt = await accountCreatedAt(token);
-    const [items, contributions] = await Promise.all([
-      fetchRange(createdAt, until, token),
-      token ? fetchContributions(createdAt, until, token) : Promise.resolve(null),
-    ]);
-    const seen = new Set<string>();
-    const commits = items
-      .filter((i) => !seen.has(i.sha) && seen.add(i.sha))
-      .map(toCommit)
-      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
-    memory = { key, fetchedAt: new Date().toISOString(), commits, createdAt, contributions };
-    fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(memory));
-    return { ...base, ...pick(memory), error: null };
+    user = getConfiguredGithubUser();
   } catch (e) {
-    // Falhou (sem internet, limite do GitHub...): usa o último cache, mesmo antigo
-    const msg = e instanceof Error ? e.message : "Não foi possível buscar os dados do GitHub.";
-    const stale = cached && cached.key.split("|")[0] === GITHUB_USER && "contributions" in cached ? cached : null;
     return {
-      ...base,
-      ...(stale ? pick(stale) : { commits: [], fetchedAt: null, createdAt: null, contributions: null }),
-      error: msg,
+      user: "",
+      createdAt: null,
+      contributions: null,
+      commits: [],
+      fetchedAt: null,
+      error: sanitizeGithubError(e),
+      authenticated: false,
     };
   }
+
+  const token = process.env.GITHUB_TOKEN || undefined;
+  const safeUntil = ISO_DATE_RE.test(until) ? until : new Date().toISOString().slice(0, 10);
+  const key = `${user}|${safeUntil}|${token ? "auth" : "anon"}|v2`;
+  const cached = memory?.key === key ? memory : readDisk();
+  const fresh = cached?.key === key && Date.now() - Date.parse(cached.fetchedAt) < TTL;
+  const base = { user, authenticated: !!token };
+  if (fresh && cached) return { ...base, ...pick(cached), error: null };
+
+  if (inflight) return inflight;
+
+  inflight = (async () => {
+    try {
+      const createdAt = await accountCreatedAt(user, token);
+      const [items, contributions] = await Promise.all([
+        fetchRange(user, createdAt, safeUntil, token),
+        token ? fetchContributions(user, createdAt, safeUntil, token) : Promise.resolve(null),
+      ]);
+      const seen = new Set<string>();
+      const commits = items
+        .filter((i) => !seen.has(i.sha) && seen.add(i.sha))
+        .map(toCommit)
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+      memory = { key, fetchedAt: new Date().toISOString(), commits, createdAt, contributions };
+      try {
+        fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
+        fs.writeFileSync(CACHE_FILE, JSON.stringify(memory));
+      } catch {
+        // Read-only filesystem in serverless deployments: keep memory cache only.
+      }
+      return { ...base, ...pick(memory), error: null };
+    } catch (e) {
+      // Falhou (sem internet, limite do GitHub...): usa o último cache, mesmo antigo, sem expor detalhes internos.
+      const stale = cached && cached.key.split("|")[0] === user && "contributions" in cached ? cached : null;
+      return {
+        ...base,
+        ...(stale ? pick(stale) : { commits: [], fetchedAt: null, createdAt: null, contributions: null }),
+        error: sanitizeGithubError(e),
+      };
+    } finally {
+      inflight = null;
+    }
+  })();
+
+  return inflight;
 }
 
 const pick = (c: Cache) => ({ commits: c.commits, fetchedAt: c.fetchedAt, createdAt: c.createdAt, contributions: c.contributions });
