@@ -17,6 +17,8 @@ import { db } from "./firebase";
 import { handleFirestoreError, OperationType } from "./firestore-errors";
 import { DEFAULT_PREFERENCES, validatePreferences, type Preferences } from "./preferences";
 import type { DayLite, Report, SummaryLite } from "./dashboard";
+import type { Goal, GoalPeriod, GoalStatus, GoalTask, GoalTrackingType, GoalUpdate } from "./goals";
+import { GOAL_BOUNDS, clampProgress } from "./goals";
 
 // Bounds mirrored verbatim from firebase-blueprint.json & firestore.rules
 const MAX_NAME = 60;
@@ -223,6 +225,20 @@ export async function createCloudDay(uid: string, day: DayLite) {
   }
 }
 
+export async function updateCloudDay(uid: string, day: DayLite) {
+  const path = `users/${uid}/days/${day.date}`;
+  const ref = doc(db, path);
+  const fields = sanitizeDayFields(day);
+  try {
+    await updateDoc(ref, {
+      ...fields,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function createCloudMonthSummary(uid: string, summary: SummaryLite) {
   const path = `users/${uid}/monthSummaries/${summary.key}`;
   const ref = doc(db, path);
@@ -242,6 +258,246 @@ export async function createCloudMonthSummary(uid: string, summary: SummaryLite)
 
 export async function deleteCloudDay(uid: string, date: string) {
   const path = `users/${uid}/days/${date}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+/* ------------------------------------------------------------------- goals */
+
+const toMillis = (v: unknown): number | undefined => {
+  if (typeof v === "number") return v;
+  if (v && typeof v === "object" && "toMillis" in v && typeof (v as { toMillis: unknown }).toMillis === "function") {
+    return (v as { toMillis: () => number }).toMillis();
+  }
+  return undefined;
+};
+
+const clampGoalNum = (v: unknown): number | null => {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return null;
+  return Math.min(v, GOAL_BOUNDS.MAX_NUM);
+};
+
+function sanitizeGoalFields(goal: Goal) {
+  return {
+    title: clampStr(goal.title.trim(), GOAL_BOUNDS.MAX_TITLE),
+    description: clampStr(goal.description.trim(), GOAL_BOUNDS.MAX_DESCRIPTION),
+    period: goal.period,
+    year: Math.min(2100, Math.max(2000, Math.round(goal.year))),
+    startDate: goal.startDate,
+    endDate: goal.endDate,
+    category: clampStr(goal.category.trim(), GOAL_BOUNDS.MAX_CATEGORY),
+    parentGoalId: goal.parentGoalId ? clampStr(goal.parentGoalId, 128) : null,
+    status: goal.status,
+    trackingType: goal.trackingType,
+    progress: clampProgress(goal.progress),
+    startValue: clampGoalNum(goal.startValue),
+    currentValue: clampGoalNum(goal.currentValue),
+    targetValue: clampGoalNum(goal.targetValue),
+    unit: clampStr(goal.unit.trim(), GOAL_BOUNDS.MAX_UNIT),
+    linkedHabitId: goal.linkedHabitId ? clampStr(goal.linkedHabitId, 60) : null,
+    notes: clampStr(goal.notes.trim(), GOAL_BOUNDS.MAX_NOTES),
+  };
+}
+
+function docToGoal(id: string, data: Record<string, unknown>): Goal {
+  const period = String(data.period ?? "annual") as GoalPeriod;
+  const status = String(data.status ?? "not_started") as GoalStatus;
+  const trackingType = String(data.trackingType ?? "percentage") as GoalTrackingType;
+  return {
+    id: typeof data.id === "string" ? data.id : id,
+    title: typeof data.title === "string" ? data.title : "",
+    description: typeof data.description === "string" ? data.description : "",
+    period: ["annual", "quarterly", "monthly", "weekly", "daily", "custom"].includes(period) ? period : "annual",
+    year: typeof data.year === "number" ? data.year : new Date().getFullYear(),
+    startDate: typeof data.startDate === "string" ? data.startDate : "2027-01-01",
+    endDate: typeof data.endDate === "string" ? data.endDate : "2027-12-31",
+    category: typeof data.category === "string" ? data.category : "Outros",
+    parentGoalId: typeof data.parentGoalId === "string" && data.parentGoalId ? data.parentGoalId : null,
+    status: ["not_started", "in_progress", "completed", "paused"].includes(status) ? status : "not_started",
+    trackingType: trackingType === "quantitative" ? "quantitative" : "percentage",
+    progress: typeof data.progress === "number" ? clampProgress(data.progress) : 0,
+    startValue: clampGoalNum(data.startValue),
+    currentValue: clampGoalNum(data.currentValue),
+    targetValue: clampGoalNum(data.targetValue),
+    unit: typeof data.unit === "string" ? data.unit : "",
+    linkedHabitId: typeof data.linkedHabitId === "string" && data.linkedHabitId ? data.linkedHabitId : null,
+    notes: typeof data.notes === "string" ? data.notes : "",
+    createdAt: toMillis(data.createdAt),
+    updatedAt: toMillis(data.updatedAt),
+  };
+}
+
+function docToTask(id: string, goalId: string, data: Record<string, unknown>): GoalTask {
+  return {
+    id,
+    goalId: typeof data.goalId === "string" ? data.goalId : goalId,
+    title: typeof data.title === "string" ? data.title : "",
+    description: typeof data.description === "string" ? data.description : "",
+    completed: Boolean(data.completed),
+    dueDate: typeof data.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.dueDate) ? data.dueDate : null,
+    createdAt: toMillis(data.createdAt),
+    updatedAt: toMillis(data.updatedAt),
+  };
+}
+
+function docToUpdate(id: string, goalId: string, data: Record<string, unknown>): GoalUpdate {
+  return {
+    id,
+    goalId: typeof data.goalId === "string" ? data.goalId : goalId,
+    date: typeof data.date === "string" ? data.date : "",
+    progress: typeof data.progress === "number" ? clampProgress(data.progress) : 0,
+    value: clampGoalNum(data.value),
+    note: typeof data.note === "string" ? data.note : "",
+    createdAt: toMillis(data.createdAt),
+  };
+}
+
+export async function loadGoals(uid: string): Promise<Goal[]> {
+  const path = `users/${uid}/goals`;
+  try {
+    const q = query(collection(db, path), where("ownerId", "==", uid), limit(500));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => docToGoal(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createCloudGoal(uid: string, goal: Goal) {
+  const path = `users/${uid}/goals/${goal.id}`;
+  const ref = doc(db, path);
+  const fields = sanitizeGoalFields(goal);
+  try {
+    await setDoc(ref, {
+      ownerId: uid,
+      id: goal.id,
+      ...fields,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCloudGoal(uid: string, goal: Goal) {
+  const path = `users/${uid}/goals/${goal.id}`;
+  const ref = doc(db, path);
+  const fields = sanitizeGoalFields(goal);
+  try {
+    await updateDoc(ref, {
+      ...fields,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCloudGoal(uid: string, goalId: string) {
+  const path = `users/${uid}/goals/${goalId}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function loadGoalDetails(uid: string, goalId: string): Promise<{ tasks: GoalTask[]; updates: GoalUpdate[] }> {
+  const tasksPath = `users/${uid}/goals/${goalId}/tasks`;
+  const updatesPath = `users/${uid}/goals/${goalId}/updates`;
+  let tasks: GoalTask[] = [];
+  let updates: GoalUpdate[] = [];
+
+  try {
+    const q = query(collection(db, tasksPath), where("ownerId", "==", uid), limit(300));
+    const snap = await getDocs(q);
+    tasks = snap.docs
+      .map((d) => docToTask(d.id, goalId, d.data() as Record<string, unknown>))
+      .sort((a, b) => Number(a.completed) - Number(b.completed) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, tasksPath);
+  }
+
+  try {
+    const q = query(collection(db, updatesPath), where("ownerId", "==", uid), limit(300));
+    const snap = await getDocs(q);
+    updates = snap.docs
+      .map((d) => docToUpdate(d.id, goalId, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, updatesPath);
+  }
+
+  return { tasks, updates };
+}
+
+export async function createCloudGoalTask(uid: string, task: GoalTask) {
+  const path = `users/${uid}/goals/${task.goalId}/tasks/${task.id}`;
+  try {
+    await setDoc(doc(db, path), {
+      ownerId: uid,
+      goalId: task.goalId,
+      title: clampStr(task.title.trim(), GOAL_BOUNDS.MAX_TASK_TITLE),
+      description: clampStr(task.description.trim(), GOAL_BOUNDS.MAX_TASK_DESCRIPTION),
+      completed: Boolean(task.completed),
+      dueDate: task.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate) ? task.dueDate : null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCloudGoalTask(uid: string, task: GoalTask) {
+  const path = `users/${uid}/goals/${task.goalId}/tasks/${task.id}`;
+  try {
+    await updateDoc(doc(db, path), {
+      title: clampStr(task.title.trim(), GOAL_BOUNDS.MAX_TASK_TITLE),
+      description: clampStr(task.description.trim(), GOAL_BOUNDS.MAX_TASK_DESCRIPTION),
+      completed: Boolean(task.completed),
+      dueDate: task.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate) ? task.dueDate : null,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCloudGoalTask(uid: string, goalId: string, taskId: string) {
+  const path = `users/${uid}/goals/${goalId}/tasks/${taskId}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createCloudGoalUpdate(uid: string, update: GoalUpdate) {
+  const path = `users/${uid}/goals/${update.goalId}/updates/${update.id}`;
+  try {
+    await setDoc(doc(db, path), {
+      ownerId: uid,
+      goalId: update.goalId,
+      date: update.date,
+      progress: clampProgress(update.progress),
+      value: clampGoalNum(update.value),
+      note: clampStr(update.note.trim(), GOAL_BOUNDS.MAX_UPDATE_NOTE),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteCloudGoalUpdate(uid: string, goalId: string, updateId: string) {
+  const path = `users/${uid}/goals/${goalId}/updates/${updateId}`;
   try {
     await deleteDoc(doc(db, path));
   } catch (error) {

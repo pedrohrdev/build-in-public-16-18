@@ -61,7 +61,7 @@ export function HomeDashboard({ data }: { data: Dashboard }) {
               const value = now ? habitAmount(now, key) : 0;
               const goal = Math.max(1, data.habits[key]?.avgPerStudiedDay ?? 1);
               const done = value >= goal;
-              return <button key={key} className="evoluo-activity" onClick={() => now ? openDay(today) : openNew()}>
+              return <button key={key} className="evoluo-activity" onClick={() => now ? openDay(today, key) : openNew()}>
                 <span className="evoluo-habit-icon"><Glyph name={key}/></span><span className="evoluo-habit-name">{cfg.label}</span><span className="evoluo-habit-value">{value ? cfg.format(value) : "0"} <i>/ {cfg.format(goal)}</i></span><span className="evoluo-progress"><span style={{ width: `${Math.min(100, value / goal * 100)}%` }}/></span><span className={`evoluo-status ${done ? "done" : value ? "progress" : "pending"}`}><i/>{done ? "Concluído" : value ? "Em andamento" : "Pendente"}</span>
               </button>;
             })}

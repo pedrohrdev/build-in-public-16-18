@@ -9,6 +9,7 @@ import {
   createCloudMonthSummary,
   loadUserData,
   saveUserPreferences,
+  updateCloudDay,
 } from "@/lib/firestore-store";
 import { formatDayMarkdown, formatSummaryMarkdown, parseDuration } from "@/lib/log-parser";
 import { activeHabits, DEFAULT_PREFERENCES, fieldName, validatePreferences, type Preferences } from "@/lib/preferences";
@@ -31,6 +32,7 @@ type CloudCtx = {
   refresh: () => Promise<void>;
   savePreferences: (prefs: Preferences, markConfigured?: boolean) => Promise<NewDayState>;
   createDay: (formData: FormData) => Promise<NewDayState>;
+  updateDay: (date: string, formData: FormData, habitOnlyId?: string) => Promise<NewDayState>;
   createMonthSummary: (formData: FormData) => Promise<NewDayState>;
   exportBackup: () => void;
 };
@@ -156,7 +158,13 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       await signInWithGoogle();
     } catch (error) {
       const msg = error instanceof Error ? error.message : "Falha ao entrar com Google.";
-      if (!msg.includes("popup-closed-by-user")) setSyncError(msg);
+      if (msg.includes("popup-closed-by-user")) return;
+      if (msg.includes("auth/unauthorized-domain")) {
+        const host = typeof window !== "undefined" ? window.location.hostname : "";
+        setSyncError(`Domínio não autorizado no Firebase Authentication: "${host}" (auth/unauthorized-domain). Adicione esse domínio em Authentication → Settings → Authorized domains.`);
+        return;
+      }
+      setSyncError(msg);
     }
   }, []);
 
@@ -281,6 +289,112 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
     [user, preferences, days],
   );
 
+  const updateDay = useCallback(
+    async (date: string, formData: FormData, habitOnlyId?: string): Promise<NewDayState> => {
+      if (!user) return { ok: false, message: "Entre com sua conta Google para editar." };
+      const existing = days.find((item) => item.date === date);
+      if (!existing) return { ok: false, message: "Registro do dia não encontrado." };
+
+      const parseSingleHabit = (habitId: string): number | null => {
+        const habit = preferences.habits.find((h) => h.id === habitId);
+        if (!habit) return null;
+        const raw = String(formData.get(fieldName(habit.id)) ?? "").trim();
+        if (!raw) return null;
+        const value = habit.unit === "min" ? parseDuration(raw) : Number(raw);
+        if (
+          value == null ||
+          !Number.isFinite(value) ||
+          value < 0 ||
+          value > 10000000 ||
+          (habit.unit !== "min" && !Number.isInteger(value)) ||
+          raw.startsWith("-")
+        ) {
+          throw new Error(
+            `Valor inválido para ${habit.label}. Use ${habit.unit === "min" ? "2h30 ou 45min" : "um número inteiro maior ou igual a zero"}.`,
+          );
+        }
+        return value;
+      };
+
+      let prog = existing.prog;
+      let eng = existing.eng;
+      let pages = existing.pages;
+      let score = existing.score;
+      let study = existing.study;
+      let learned = existing.learned;
+      let notes = existing.notes;
+      const custom: Record<string, number> = { ...(existing.custom ?? {}) };
+
+      try {
+        if (habitOnlyId) {
+          const val = parseSingleHabit(habitOnlyId);
+          if (habitOnlyId === "programming") prog = val;
+          else if (habitOnlyId === "english") eng = val;
+          else if (habitOnlyId === "reading") pages = val;
+          else if (val == null || val === 0) delete custom[habitOnlyId];
+          else custom[habitOnlyId] = val;
+        } else {
+          for (const h of activeHabits(preferences)) {
+            const val = parseSingleHabit(h.id);
+            if (h.id === "programming") prog = val;
+            else if (h.id === "english") eng = val;
+            else if (h.id === "reading") pages = val;
+            else if (val == null || val === 0) delete custom[h.id];
+            else custom[h.id] = val;
+          }
+          const rawScore = String(formData.get("score") ?? "").trim().replace(",", ".");
+          if (!rawScore) {
+            score = null;
+          } else {
+            const parsedScore = Number(rawScore);
+            if (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 10) {
+              throw new Error("A nota do dia deve ser um número entre 0 e 10.");
+            }
+            score = parsedScore;
+          }
+          study = String(formData.get("study") ?? "").trim();
+          learned = String(formData.get("learned") ?? "").trim();
+          notes = String(formData.get("notes") ?? "").trim();
+        }
+      } catch (error) {
+        return { ok: false, message: (error as Error).message };
+      }
+
+      const activeTimeHabits = preferences.habits.filter((h) => h.enabled && h.unit === "min");
+      const total = activeTimeHabits.reduce((sum, h) => {
+        if (h.id === "programming") return sum + (prog ?? 0);
+        if (h.id === "english") return sum + (eng ?? 0);
+        return sum + (custom[h.id] ?? 0);
+      }, 0);
+
+      const updatedDay: DayLite = {
+        ...existing,
+        prog,
+        eng,
+        pages,
+        minutes: total,
+        score,
+        studied: total > 0 || (pages ?? 0) > 0 || Object.values(custom).some((v) => v > 0),
+        study,
+        learned,
+        notes,
+        custom,
+      };
+
+      try {
+        await updateCloudDay(user.uid, updatedDay);
+        setDays((prev) => prev.map((item) => (item.date === date ? updatedDay : item)));
+        return {
+          ok: true,
+          message: habitOnlyId ? "Hábito atualizado com sucesso." : "Dia atualizado com sucesso.",
+        };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "Erro ao atualizar no banco." };
+      }
+    },
+    [user, preferences, days],
+  );
+
   const createMonthSummary = useCallback(
     async (formData: FormData): Promise<NewDayState> => {
       if (!user) return { ok: false, message: "Entre com sua conta Google para salvar." };
@@ -361,6 +475,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       refresh,
       savePreferences: savePrefs,
       createDay,
+      updateDay,
       createMonthSummary,
       exportBackup,
     }),
@@ -379,6 +494,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       refresh,
       savePrefs,
       createDay,
+      updateDay,
       createMonthSummary,
       exportBackup,
     ],

@@ -227,6 +227,245 @@
         }
       },
       "required": ["ownerId", "key", "prog", "eng", "pages", "notes", "file", "raw", "custom", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Personal goal with optional hierarchy, period, tracking mode, and optional habit link.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this goal."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Goal document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Goal title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Detailed goal description."
+        },
+        "period": {
+          "type": "string",
+          "enum": ["annual", "quarterly", "monthly", "weekly", "daily", "custom"],
+          "description": "Goal planning period."
+        },
+        "year": {
+          "type": "number",
+          "description": "Primary year for filtering (2000-2100)."
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Goal start date (YYYY-MM-DD)."
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Goal target end date (YYYY-MM-DD)."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Goal category label."
+        },
+        "parentGoalId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional parent goal ID or null."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "completed", "paused"],
+          "description": "Stored goal status (overdue is calculated dynamically from endDate)."
+        },
+        "trackingType": {
+          "type": "string",
+          "enum": ["percentage", "quantitative"],
+          "description": "Whether progress is tracked manually by percentage or quantitatively."
+        },
+        "progress": {
+          "type": "number",
+          "description": "Current progress percentage (0-100)."
+        },
+        "startValue": {
+          "type": "number",
+          "description": "Optional initial numeric value for quantitative tracking."
+        },
+        "currentValue": {
+          "type": "number",
+          "description": "Optional current numeric value for quantitative tracking."
+        },
+        "targetValue": {
+          "type": "number",
+          "description": "Optional target numeric value for quantitative tracking."
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Unit label for quantitative tracking (e.g., livros, horas, R$)."
+        },
+        "linkedHabitId": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional linked Evoluo habit ID for automatic progress computation."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Additional observations and notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "description",
+        "period",
+        "year",
+        "startDate",
+        "endDate",
+        "category",
+        "parentGoalId",
+        "status",
+        "trackingType",
+        "progress",
+        "startValue",
+        "currentValue",
+        "targetValue",
+        "unit",
+        "linkedHabitId",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GoalTask": {
+      "title": "GoalTask",
+      "description": "Actionable checklist task belonging to a goal.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this task."
+        },
+        "goalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent goal ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Task title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional task description."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the task is completed."
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "Optional due date (YYYY-MM-DD) or null."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "goalId", "title", "description", "completed", "dueDate", "createdAt", "updatedAt"]
+    },
+    "GoalUpdate": {
+      "title": "GoalUpdate",
+      "description": "Timestamped progress snapshot recorded for a goal.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this progress update."
+        },
+        "goalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent goal ID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Date of the progress snapshot (YYYY-MM-DD)."
+        },
+        "progress": {
+          "type": "number",
+          "description": "Progress percentage at this snapshot (0-100)."
+        },
+        "value": {
+          "type": "number",
+          "description": "Optional numeric value recorded at this snapshot."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional reflection or note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "goalId", "date", "progress", "value", "note", "createdAt"]
     }
   },
   "firestore": {
@@ -241,6 +480,18 @@
     "/users/{userId}/monthSummaries/{monthId}": {
       "schema": { "$ref": "#/entities/MonthSummary" },
       "description": "User-scoped retroactive monthly total summaries keyed by YYYY-MM."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "User-scoped goals with optional hierarchy and optional habit linkage."
+    },
+    "/users/{userId}/goals/{goalId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/GoalTask" },
+      "description": "Actionable checklist tasks belonging to a specific goal."
+    },
+    "/users/{userId}/goals/{goalId}/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/GoalUpdate" },
+      "description": "Progress history snapshots belonging to a specific goal."
     }
   }
 }

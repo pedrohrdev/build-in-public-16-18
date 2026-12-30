@@ -1,7 +1,7 @@
 "use client";
 
 import { useHabits, usePreferences } from "./preferences-context";
-import { fieldName, habitAmount } from "@/lib/preferences";
+import { fieldName, formatHabit, habitAmount } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { NewDayState } from "@/app/actions";
@@ -13,24 +13,35 @@ import { EASE } from "./ui";
 
 /* ------------------------------------------------------------ contexto */
 
-type Ctx = { openDay: (date: string) => void; openNew: () => void };
+type OverlayTarget = { date: string; habitId?: string };
+type Ctx = { openDay: (date: string, habitId?: string) => void; openNew: () => void };
 const OverlayCtx = createContext<Ctx>({ openDay: () => {}, openNew: () => {} });
 export const useOverlays = () => useContext(OverlayCtx);
 
 export function OverlayProvider({ days, today, children }: { days: DayLite[]; today: string; children: ReactNode }) {
-  const [date, setDate] = useState<string | null>(null);
+  const [target, setTarget] = useState<OverlayTarget | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const open = date || newOpen;
+  const open = !!target || newOpen;
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
   }, [open]);
 
   return (
-    <OverlayCtx.Provider value={{ openDay: setDate, openNew: () => setNewOpen(true) }}>
+    <OverlayCtx.Provider value={{ openDay: (date, habitId) => setTarget({ date, habitId }), openNew: () => setNewOpen(true) }}>
       {children}
       <AnimatePresence>
-        {date && <DayModal key="day" days={days} date={date} onChange={setDate} onClose={() => setDate(null)} />}
+        {target && (
+          <DayModal
+            key="day"
+            days={days}
+            date={target.date}
+            habitId={target.habitId}
+            onShowFullDay={() => setTarget((cur) => (cur ? { date: cur.date } : null))}
+            onChange={(nextDate) => setTarget((cur) => (cur ? { ...cur, date: nextDate } : { date: nextDate }))}
+            onClose={() => setTarget(null)}
+          />
+        )}
         {newOpen && <NewDayDrawer key="new" today={today} onClose={() => setNewOpen(false)} />}
       </AnimatePresence>
     </OverlayCtx.Provider>
@@ -51,33 +62,52 @@ function Backdrop({ onClose }: { onClose: () => void }) {
 
 /* ------------------------------------------------------------- dia */
 
+function rawHabitValue(amount: number, unit: "min" | "pages" | "count") {
+  if (!amount) return "";
+  return unit === "min" ? formatHabit(amount, "min") : String(amount);
+}
+
 function DayModal({
   days,
   date,
+  habitId,
+  onShowFullDay,
   onChange,
   onClose,
 }: {
   days: DayLite[];
   date: string;
+  habitId?: string;
+  onShowFullDay: () => void;
   onChange: (d: string) => void;
   onClose: () => void;
 }) {
   const HABITS = useHabits();
   const preferences = usePreferences();
+  const { updateDay } = useCloud();
   const i = days.findIndex((d) => d.date === date);
   const d = days[i];
   const prev = days[i - 1];
   const next = days[i + 1];
   const [dir, setDir] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<NewDayState>(null);
+
   const go = (to: DayLite | undefined, step: number) => {
     if (!to) return;
     setDir(step);
+    setFeedback(null);
     onChange(to.date);
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "ArrowLeft") go(prev, -1);
       if (e.key === "ArrowRight") go(next, 1);
     };
@@ -86,10 +116,30 @@ function DayModal({
   });
 
   if (!d) return null;
+
+  const focusedHabit = habitId ? HABITS[habitId] : undefined;
+  const focusedAmount = focusedHabit ? habitAmount(d, focusedHabit.id) : 0;
+
+  async function handleSave(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    setFeedback(null);
+    try {
+      const res = await updateDay(d.date, new FormData(e.currentTarget), focusedHabit?.id);
+      setFeedback(res);
+    } finally {
+      setPending(false);
+    }
+  }
+
   const chips = [
-    ...Object.values(HABITS).map(h => ({ label: h.label, value: habitAmount(d, h.id) ? h.format(habitAmount(d, h.id)) : null, color: h.color })),
+    ...Object.values(HABITS).map((h) => ({
+      label: h.label,
+      value: habitAmount(d, h.id) ? h.format(habitAmount(d, h.id)) : null,
+      color: h.color,
+    })),
     { label: "nota do dia", value: d.score != null ? `${d.score}/10` : null, color: "var(--accent)" },
-  ].filter(c => c.value);
+  ].filter((c) => c.value);
 
   return (
     <>
@@ -133,47 +183,182 @@ function DayModal({
               transition={{ duration: 0.25, ease: EASE }}
             >
               <div>
-                <div className="text-sm text-muted">Day {d.dayNumber ?? "?"} · {brDate(d.date)}</div>
+                <div className="text-sm text-muted">
+                  Day {d.dayNumber ?? "?"} · {brDate(d.date)}
+                </div>
                 <h3 className="mt-1 text-3xl font-semibold tracking-tight first-letter:uppercase">{longDate(d.date)}</h3>
+                {focusedHabit && (
+                  <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-card-2 px-3 py-1 text-xs text-muted">
+                    <span className="h-2 w-2 rounded-full" style={{ background: focusedHabit.color }} />
+                    {focusedHabit.label}
+                  </div>
+                )}
               </div>
-              {chips.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {chips.map((c, k) => (
-                    <motion.div
-                      key={c.label}
-                      className="rounded-2xl border border-border bg-card-2 px-4 py-3"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.05 * k }}
-                    >
-                      <div className="text-xl font-semibold tabular-nums">{c.value}</div>
-                      <div className="flex items-center gap-1.5 text-xs text-muted">
-                        <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-                        {c.label}
-                      </div>
-                    </motion.div>
-                  ))}
+
+              {focusedHabit ? (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-border bg-card-2 p-5">
+                    <div className="text-3xl font-semibold tabular-nums" style={{ color: focusedHabit.color }}>
+                      {focusedAmount > 0 ? focusedHabit.format(focusedAmount) : "Sem registro"}
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+                      <span className="h-2 w-2 rounded-full" style={{ background: focusedHabit.color }} />
+                      {focusedHabit.label} em {brDate(d.date)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onShowFullDay();
+                      setFeedback(null);
+                    }}
+                    className="rounded-full border border-border px-4 py-2 text-xs font-medium text-muted transition hover:bg-card-2 hover:text-foreground"
+                  >
+                    Ver dia completo →
+                  </button>
                 </div>
               ) : (
-                <p className="rounded-2xl bg-card-2 px-4 py-3 text-sm text-muted">Dia sem tempo registrado.</p>
+                <>
+                  {chips.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {chips.map((c, k) => (
+                        <motion.div
+                          key={c.label}
+                          className="rounded-2xl border border-border bg-card-2 px-4 py-3"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.05 * k }}
+                        >
+                          <div className="text-xl font-semibold tabular-nums">{c.value}</div>
+                          <div className="flex items-center gap-1.5 text-xs text-muted">
+                            <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
+                            {c.label}
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="rounded-2xl bg-card-2 px-4 py-3 text-sm text-muted">Dia sem tempo registrado.</p>
+                  )}
+                  {d.study && <Block label="Estudo">{d.study}</Block>}
+                  {d.learned && <Block label="O que aprendi">{d.learned}</Block>}
+                  {d.notes && <Block label="Notas">{d.notes}</Block>}
+                  {preferences.github && <DayCommits date={d.date} />}
+                  {d.groupedWith.length > 0 && (
+                    <p className="text-sm text-muted">Agrupado com {d.groupedWith.map(brDate).join(", ")}.</p>
+                  )}
+                  {d.warnings.map((w) => (
+                    <p key={w} className="text-sm text-amber-400">⚠ {w}</p>
+                  ))}
+                </>
               )}
-              {d.study && <Block label="Estudo">{d.study}</Block>}
-              {d.learned && <Block label="O que aprendi">{d.learned}</Block>}
-              {d.notes && <Block label="Notas">{d.notes}</Block>}
-              {preferences.github && <DayCommits date={d.date} />}
-              {d.groupedWith.length > 0 && (
-                <p className="text-sm text-muted">Registrado no mesmo arquivo que {d.groupedWith.map(brDate).join(", ")}.</p>
-              )}
-              {d.warnings.map((w) => (
-                <p key={w} className="text-sm text-amber-600 dark:text-amber-400">⚠ {w}</p>
-              ))}
-              <details className="group rounded-2xl border border-border">
-                <summary className="cursor-pointer list-none px-4 py-3 text-sm text-muted">
-                  <span className="inline-block transition group-open:rotate-90">›</span> arquivo original ·{" "}
-                  <span className="font-mono text-xs">{d.file}</span>
-                </summary>
-                <pre className="overflow-x-auto border-t border-border px-4 py-3 font-mono text-xs whitespace-pre">{d.raw}</pre>
-              </details>
+
+              <form
+                key={`${d.date}-${focusedHabit?.id ?? "all"}`}
+                onSubmit={handleSave}
+                className="space-y-4 rounded-2xl border border-border bg-card-2/60 p-4 md:p-5"
+              >
+                <div className="text-xs font-medium tracking-wider text-muted uppercase">
+                  {focusedHabit ? `Editar ${focusedHabit.label}` : "Editar dia"}
+                </div>
+
+                {focusedHabit ? (
+                  <>
+                    <label className="block space-y-1.5">
+                      <span className="flex items-center gap-1.5 text-sm text-muted">
+                        <span className="h-2 w-2 rounded-full" style={{ background: focusedHabit.color }} />
+                        {focusedHabit.label}{" "}
+                        <span className="text-xs">
+                          ({focusedHabit.unit === "min" ? "tempo, ex: 1h30 ou 45min" : focusedHabit.unit === "pages" ? "páginas" : "vezes"})
+                        </span>
+                      </span>
+                      <input
+                        name={fieldName(focusedHabit.id)}
+                        defaultValue={rawHabitValue(focusedAmount, focusedHabit.unit)}
+                        placeholder={focusedHabit.unit === "min" ? "45min" : "10"}
+                        inputMode={focusedHabit.unit === "min" ? "text" : "numeric"}
+                        className={input}
+                      />
+                    </label>
+                    <p className="text-xs text-muted">
+                      Apenas <span className="font-medium text-foreground">{focusedHabit.label}</span> será alterado neste dia. Deixe em branco para zerar este hábito.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {Object.values(HABITS).map((h) => (
+                        <label key={h.id} className="block space-y-1.5">
+                          <span className="flex items-center gap-1.5 text-sm text-muted">
+                            <span className="h-2 w-2 rounded-full" style={{ background: h.color }} />
+                            {h.label}{" "}
+                            <span className="text-xs">
+                              ({h.unit === "min" ? "tempo" : h.unit === "pages" ? "páginas" : "vezes"})
+                            </span>
+                          </span>
+                          <input
+                            name={fieldName(h.id)}
+                            defaultValue={rawHabitValue(habitAmount(d, h.id), h.unit)}
+                            placeholder={h.unit === "min" ? "45min" : "10"}
+                            inputMode={h.unit === "min" ? "text" : "numeric"}
+                            className={input}
+                          />
+                        </label>
+                      ))}
+                      <label className="block space-y-1.5">
+                        <span className="flex items-center gap-1.5 text-sm text-muted">
+                          <span className="h-2 w-2 rounded-full bg-accent" />
+                          Nota do dia <span className="text-xs">(0 a 10)</span>
+                        </span>
+                        <input
+                          type="number"
+                          name="score"
+                          min="0"
+                          max="10"
+                          step="0.5"
+                          defaultValue={d.score ?? ""}
+                          placeholder="8"
+                          className={input}
+                        />
+                      </label>
+                    </div>
+                    <label className="block space-y-1.5">
+                      <span className="text-sm text-muted">Estudo</span>
+                      <textarea name="study" rows={3} defaultValue={d.study} className={input} />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className="text-sm text-muted">O que aprendi</span>
+                      <textarea name="learned" rows={4} defaultValue={d.learned} className={input} />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className="text-sm text-muted">Notas</span>
+                      <textarea name="notes" rows={3} defaultValue={d.notes} className={input} />
+                    </label>
+                  </>
+                )}
+
+                {feedback && (
+                  <p
+                    className={`rounded-xl border px-3 py-2 text-sm ${
+                      feedback.ok
+                        ? "border-[#54cf98]/30 bg-[#54cf98]/10 text-[#69d6a0]"
+                        : "border-[#e5968e]/30 bg-[#e5968e]/10 text-[#e5968e]"
+                    }`}
+                  >
+                    {feedback.message}
+                  </p>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={pending}
+                    className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-50"
+                  >
+                    {pending ? "Salvando…" : focusedHabit ? "Salvar alteração" : "Salvar alterações"}
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </AnimatePresence>
         </div>
@@ -244,7 +429,6 @@ function NewDayDrawer({ today, onClose }: { today: string; onClose: () => void }
                 🔥
               </motion.div>
               <p className="mt-4 text-xl font-semibold">{state.message}</p>
-              <p className="mt-1 font-mono text-xs text-muted">{state.file}</p>
               <button onClick={onClose} className="mt-8 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink">
                 Ver no painel
               </button>

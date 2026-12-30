@@ -196,5 +196,174 @@ service cloud.firestore {
         ]);
       allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidMonthId(monthId);
     }
+
+    // ------------------------------------------------------------ goals helpers
+    function isOptGoalNum(v) {
+      return v == null || (v is number && v >= 0 && v <= 100000000);
+    }
+
+    function isOptId(v) {
+      return v == null || (v is string && v.size() >= 1 && v.size() <= 128 && v.matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isOptDate(v) {
+      return v == null || isValidDateId(v);
+    }
+
+    function isValidGoal(data, userId, goalId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'title', 'description', 'period', 'year',
+          'startDate', 'endDate', 'category', 'parentGoalId', 'status',
+          'trackingType', 'progress', 'startValue', 'currentValue',
+          'targetValue', 'unit', 'linkedHabitId', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'title', 'description', 'period', 'year',
+          'startDate', 'endDate', 'category', 'parentGoalId', 'status',
+          'trackingType', 'progress', 'startValue', 'currentValue',
+          'targetValue', 'unit', 'linkedHabitId', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == goalId && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 5000
+        && data.period in ['annual', 'quarterly', 'monthly', 'weekly', 'daily', 'custom']
+        && data.year is int && data.year >= 2000 && data.year <= 2100
+        && isValidDateId(data.startDate)
+        && isValidDateId(data.endDate)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && isOptId(data.parentGoalId)
+        && (data.parentGoalId == null || data.parentGoalId != goalId)
+        && data.status in ['not_started', 'in_progress', 'completed', 'paused']
+        && data.trackingType in ['percentage', 'quantitative']
+        && data.progress is number && data.progress >= 0 && data.progress <= 100
+        && isOptGoalNum(data.startValue)
+        && isOptGoalNum(data.currentValue)
+        && isOptGoalNum(data.targetValue)
+        && data.unit is string && data.unit.size() <= 40
+        && (data.linkedHabitId == null || (data.linkedHabitId is string && data.linkedHabitId.size() >= 1 && data.linkedHabitId.size() <= 60))
+        && data.notes is string && data.notes.size() <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isGoalOwner(userId, goalId) {
+      let parent = get(/databases/$(database)/documents/users/$(userId)/goals/$(goalId));
+      return parent != null && parent.data.ownerId == request.auth.uid;
+    }
+
+    function isValidGoalTask(data, userId, goalId) {
+      return data.keys().hasAll([
+          'ownerId', 'goalId', 'title', 'description', 'completed', 'dueDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'goalId', 'title', 'description', 'completed', 'dueDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.goalId is string && data.goalId == goalId && isValidId(data.goalId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 2000
+        && data.completed is bool
+        && isOptDate(data.dueDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoalUpdate(data, userId, goalId) {
+      return data.keys().hasAll([
+          'ownerId', 'goalId', 'date', 'progress', 'value', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'goalId', 'date', 'progress', 'value', 'note', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.goalId is string && data.goalId == goalId && isValidId(data.goalId)
+        && isValidDateId(data.date)
+        && data.progress is number && data.progress >= 0 && data.progress <= 100
+        && isOptGoalNum(data.value)
+        && data.note is string && data.note.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------ goals
+    match /users/{userId}/goals/{goalId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(goalId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(goalId)
+        && isValidGoal(incoming(), userId, goalId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(goalId)
+        && isValidGoal(incoming(), userId, goalId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'period', 'year', 'startDate', 'endDate',
+          'category', 'parentGoalId', 'status', 'trackingType', 'progress',
+          'startValue', 'currentValue', 'targetValue', 'unit', 'linkedHabitId',
+          'notes', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(goalId);
+
+      // Subcollection: tasks belonging to a goal (Master Gate)
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(goalId) && isValidId(taskId) && isGoalOwner(userId, goalId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidId(taskId)
+          && isGoalOwner(userId, goalId)
+          && isValidGoalTask(incoming(), userId, goalId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidId(taskId)
+          && isGoalOwner(userId, goalId)
+          && isValidGoalTask(incoming(), userId, goalId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().goalId == existing().goalId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'completed', 'dueDate', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(goalId) && isValidId(taskId) && isGoalOwner(userId, goalId);
+      }
+
+      // Subcollection: progress history updates belonging to a goal (Master Gate)
+      match /updates/{updateId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(goalId) && isValidId(updateId) && isGoalOwner(userId, goalId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidId(updateId)
+          && isGoalOwner(userId, goalId)
+          && isValidGoalUpdate(incoming(), userId, goalId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(goalId) && isValidId(updateId) && isGoalOwner(userId, goalId);
+      }
+    }
   }
 }

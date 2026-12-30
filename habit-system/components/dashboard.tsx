@@ -16,12 +16,14 @@ import { MonthTab, YearTab } from "./tabs";
 import { localToday } from "@/lib/format";
 import { EASE, ScrollProgress } from "./ui";
 import { HomeDashboard } from "./home-dashboard";
+import { GoalsTab } from "./goals-tab";
 
 const TABS = [
   { id: "hoje", label: "Início", glyph: "home" },
   { id: "mes", label: "Mês", glyph: "calendar" },
   { id: "ano", label: "Ano", glyph: "chart" },
   { id: "habitos", label: "Hábitos", glyph: "habit" },
+  { id: "metas", label: "Metas", glyph: "target" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -65,6 +67,7 @@ function EvoluoNavIcon({ name }: { name: string }) {
       {name === "calendar" && <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4m8-4v4M3 10h18M8 14h.01M12 14h.01M16 14h.01" /></>}
       {name === "chart" && <path d="M3 20h18M5 16l5-5 4 3 6-8M16 6h4v4" />}
       {name === "habit" && <path d="M12 21V11M12 13C6 13 4 9 4 4c5 0 8 3 8 9Zm0 4c0-5 3-8 8-8 0 5-3 8-8 8Z" />}
+      {name === "target" && <><circle cx="11" cy="13" r="8" /><circle cx="11" cy="13" r="4" /><path d="m21 3-8 8m3-8h5v5" /></>}
       {name === "settings" && <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" /></>}
       {name === "exit" && <path d="M10 17l5-5-5-5m5 5H3m9-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />}
     </svg>
@@ -285,13 +288,14 @@ function DashboardShell({ today: serverToday }: { today: string }) {
                           {preferences.github && <CommitsSection today={today} loggedDates={loggedDates} />}
                         </div>
                       )}
+                      {tab === "metas" && <GoalsTab today={today} />}
                     </motion.div>
                   </AnimatePresence>
 
                   <footer className="mt-12 border-t border-border pt-7 pb-6 text-center text-xs text-faint">
                     Sincronizado com Firebase Firestore · {days.length} dias e {summaries.length} resumos salvos na nuvem
                   </footer>
-                  {tab !== "hoje" && <Fab logged={all.loggedToday} />}
+                  {tab !== "hoje" && tab !== "metas" && <Fab logged={all.loggedToday} />}
                 </>
               )}
             </main>

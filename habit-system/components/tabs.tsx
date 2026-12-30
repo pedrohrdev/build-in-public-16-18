@@ -12,7 +12,7 @@ import { addDays, addMonths, brDate, formatDuration, formatHours, longDate, mont
 import { BarChart } from "./charts";
 import { DayFields, HabitFields, input, useOverlays } from "./overlays";
 import { AllDays, ExtraNote, Months, Overview, Summary } from "./sections";
-import { Card, CountUp, EASE, Legend, Reveal, Ring, Section } from "./ui";
+import { Card, CountUp, EASE, Legend, Ring, Section } from "./ui";
 
 
 
@@ -421,26 +421,6 @@ function MonthCharts({ md, monthKey, today }: { md: Dashboard; monthKey: string;
           </div>)}
         </Card>
       </div>
-      <Reveal className="mt-4">
-        <ul className="space-y-2">
-          {[...md.days].reverse().map((d) => (
-            <li key={d.date}>
-              <button
-                onClick={() => openDay(d.date)}
-                className="evoluo-panel-card group flex w-full items-center gap-4 px-5 py-3.5 text-left transition hover:border-accent/40 hover:bg-card-2"
-              >
-                <span className="w-10 text-lg font-bold text-[#f1f4f8] tabular-nums">{d.date.slice(8)}</span>
-                <span className="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
-                  {d.dayNumber != null && <span>Day {d.dayNumber}</span>}
-                  {KEYS.filter(k => habitAmount(d, k) > 0).map(k => <span key={k} style={{ color: HABITS[k].color }}>● {HABITS[k].label}: {HABITS[k].format(habitAmount(d, k))}</span>)}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm text-[#dbe3ee]">{(d.learned || d.study || d.notes).split("\n")[0]}</span>
-                <span className="text-muted transition group-hover:translate-x-1 group-hover:text-accent">→</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Reveal>
     </Section>
   );
 }
@@ -607,7 +587,7 @@ export function YearTab({ days, extras, today }: { days: DayLite[]; extras: Mont
             { l: "dias estudados", v: yd.overall.studiedDays, f: (n: number) => `${Math.round(n)}`, c: "var(--read)" },
           ].map((s, i) => (
             <Card key={s.l} delay={i * 0.05}>
-              <div className="truncate text-2xl font-bold tracking-[-0.03em] tabular-nums xl:text-3xl" style={{ color: s.c }}><CountUp value={s.v} format={s.f} /></div>
+              <div className="truncate text-xl font-bold tracking-[-0.03em] tabular-nums xl:text-2xl" style={{ color: s.c }}><CountUp value={s.v} format={s.f} /></div>
               <div className="mt-1 truncate text-xs text-muted">{s.l}</div>
             </Card>
           ))}

@@ -257,7 +257,7 @@ export function AllDays({ data, from, to }: { data: Dashboard; from?: string; to
           color={cur.color}
           thresholds={cfg ? cfg.thresholds : [45, 120, 240]}
           value={cfg ? cfg.of : (d) => (d.studied ? Math.max(1, d.minutes) : 0)}
-          onSelect={openDay}
+          onSelect={(iso) => openDay(iso, filter === "all" ? undefined : filter)}
           tip={(d, iso) => (
             <>
               <div className="mb-1 text-muted first-letter:uppercase">{longDate(iso)}</div>
@@ -380,7 +380,7 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => openDay(stats.best!.date)}
+              onClick={() => openDay(stats.best!.date, k)}
               className="mt-6 rounded-2xl border border-border bg-card-2 p-4 text-left"
             >
               <div className="text-xs text-muted">🏅 melhor dia</div>
@@ -419,7 +419,7 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
             color={cfg.color}
             thresholds={cfg.thresholds}
             value={cfg.of}
-            onSelect={openDay}
+            onSelect={(iso) => openDay(iso, k)}
             tip={(d, iso) => (
               <>
                 <div className="text-muted">{brDate(iso)}</div>
