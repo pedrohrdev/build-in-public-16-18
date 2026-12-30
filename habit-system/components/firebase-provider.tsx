@@ -12,7 +12,7 @@ import {
   updateCloudDay,
 } from "@/lib/firestore-store";
 import { formatDayMarkdown, formatSummaryMarkdown, parseDuration } from "@/lib/log-parser";
-import { activeHabits, DEFAULT_PREFERENCES, fieldName, validatePreferences, type Preferences } from "@/lib/preferences";
+import { activeHabits, DEFAULT_PREFERENCES, fieldName, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
 import { formatDuration, localToday } from "@/lib/format";
 import type { DayLite, Report, SummaryLite } from "@/lib/dashboard";
 import type { NewDayState } from "@/app/actions";
@@ -81,19 +81,8 @@ function readHabitValues(formData: FormData, preferences: Preferences) {
   for (const h of activeHabits(preferences)) {
     const raw = String(formData.get(fieldName(h.id)) ?? "").trim();
     if (!raw) continue;
-    const value = h.unit === "min" ? parseDuration(raw) : Number(raw);
-    if (
-      value == null ||
-      !Number.isFinite(value) ||
-      value < 0 ||
-      value > 10000000 ||
-      (h.unit !== "min" && !Number.isInteger(value)) ||
-      raw.startsWith("-")
-    ) {
-      throw new Error(
-        `Valor inválido para ${h.label}. Use ${h.unit === "min" ? "2h30 ou 45min" : "um número inteiro maior ou igual a zero"}.`,
-      );
-    }
+    const value = parseHabitValue(raw, h, parseDuration);
+    if (value == null) continue;
     values[h.id] = value;
   }
   return values;
@@ -300,20 +289,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
         if (!habit) return null;
         const raw = String(formData.get(fieldName(habit.id)) ?? "").trim();
         if (!raw) return null;
-        const value = habit.unit === "min" ? parseDuration(raw) : Number(raw);
-        if (
-          value == null ||
-          !Number.isFinite(value) ||
-          value < 0 ||
-          value > 10000000 ||
-          (habit.unit !== "min" && !Number.isInteger(value)) ||
-          raw.startsWith("-")
-        ) {
-          throw new Error(
-            `Valor inválido para ${habit.label}. Use ${habit.unit === "min" ? "2h30 ou 45min" : "um número inteiro maior ou igual a zero"}.`,
-          );
-        }
-        return value;
+        return parseHabitValue(raw, habit, parseDuration);
       };
 
       let prog = existing.prog;

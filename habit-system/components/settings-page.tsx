@@ -3,10 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { input } from "./overlays";
 import { useCloud } from "./firebase-provider";
-import type { Habit, Preferences } from "@/lib/preferences";
+import { HABIT_UNIT_META, HABIT_UNIT_OPTIONS, type Habit, type Preferences } from "@/lib/preferences";
 import { BackupPanel } from "./cloud-panels";
-
-const unitLabel: Record<Habit["unit"], string> = { min: "Tempo", pages: "Páginas", count: "Quantidade" };
 
 export function SettingsPage({
   initial,
@@ -159,7 +157,7 @@ export function SettingsPage({
                       <span className="flex min-w-0 items-center gap-2.5">
                         <span className="h-2 w-2 shrink-0 rounded-full bg-accent" />
                         <span className="truncate font-medium text-foreground">{h.label}</span>
-                        <span className="shrink-0 text-xs text-muted">{unitLabel[h.unit]}</span>
+                        <span className="shrink-0 text-xs text-muted">{HABIT_UNIT_META[h.unit].shortLabel}</span>
                       </span>
                       <button
                         type="button"
@@ -173,7 +171,7 @@ export function SettingsPage({
                 </ul>
               )}
 
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_170px_auto]">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_200px_auto]">
                 <input
                   value={habitName}
                   maxLength={40}
@@ -184,7 +182,7 @@ export function SettingsPage({
                       addInitialHabit();
                     }
                   }}
-                  placeholder="Ex: Treino, Meditação, Violão..."
+                  placeholder="Ex: Água, Treino, Creatina, Corrida..."
                   aria-label="Nome do novo hábito"
                   className={input}
                 />
@@ -194,9 +192,11 @@ export function SettingsPage({
                   onChange={(e) => setHabitUnit(e.target.value as Habit["unit"])}
                   className={input}
                 >
-                  <option value="min" className="bg-[#182638] text-[#eef2f7]">Tempo</option>
-                  <option value="pages" className="bg-[#182638] text-[#eef2f7]">Páginas</option>
-                  <option value="count" className="bg-[#182638] text-[#eef2f7]">Quantidade</option>
+                  {HABIT_UNIT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id} className="bg-[#182638] text-[#eef2f7]">
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
                 <button
                   type="button"

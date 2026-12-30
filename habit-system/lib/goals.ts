@@ -1,7 +1,7 @@
 import type { DayLite, SummaryLite } from "./dashboard";
 import { computeExtras } from "./dashboard";
 import { addDays, monthEnd } from "./format";
-import { habitAmount, type Habit } from "./preferences";
+import { HABIT_UNIT_META, habitAmount, type Habit } from "./preferences";
 
 export type GoalPeriod = "annual" | "quarterly" | "monthly" | "weekly" | "daily" | "custom";
 export type GoalStatus = "not_started" | "in_progress" | "completed" | "paused";
@@ -291,7 +291,7 @@ export function resolveGoalMetrics(
     habitContribution = convertedTotal;
     currentValue = Math.round((startValue + convertedTotal) * 10) / 10;
     if (!unitLabel.trim()) {
-      unitLabel = linkedHabit.unit === "min" ? "horas" : linkedHabit.unit === "pages" ? "pág." : "vezes";
+      unitLabel = HABIT_UNIT_META[linkedHabit.unit].goalUnit;
     }
     if (targetValue != null && targetValue > 0) {
       progress = clampProgress(((startValue + convertedTotal) / targetValue) * 100);

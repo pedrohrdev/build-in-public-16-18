@@ -19,7 +19,7 @@ import {
   type GoalStatus,
   type GoalTrackingType,
 } from "@/lib/goals";
-import type { Habit } from "@/lib/preferences";
+import { HABIT_UNIT_META, type Habit } from "@/lib/preferences";
 import { input } from "./overlays";
 
 type GoalFormDrawerProps = {
@@ -179,7 +179,7 @@ function GoalFormInner({
       setTrackingType("quantitative");
       const h = habits.find((item) => item.id === nextHabitId);
       if (h && !unit.trim()) {
-        setUnit(h.unit === "min" ? "horas" : h.unit === "pages" ? "pág." : "vezes");
+        setUnit(HABIT_UNIT_META[h.unit].goalUnit);
       }
     }
   }
@@ -382,7 +382,7 @@ function GoalFormInner({
               </option>
               {habits.map((h) => (
                 <option key={h.id} value={h.id} className="bg-[#182638] text-[#eef2f7]">
-                  {h.label} ({h.unit === "min" ? "tempo" : h.unit === "pages" ? "páginas" : "vezes"})
+                  {h.label} ({HABIT_UNIT_META[h.unit].shortLabel})
                 </option>
               ))}
             </select>
@@ -394,7 +394,7 @@ function GoalFormInner({
               <b>
                 {formatGoalValue(
                   linkedPreview.convertedTotal,
-                  unit || (linkedPreview.habit.unit === "min" ? "horas" : linkedPreview.habit.unit === "pages" ? "pág." : "vezes"),
+                  unit || HABIT_UNIT_META[linkedPreview.habit.unit].goalUnit,
                 )}
               </b>
               {linkedPreview.habit.unit === "min" && " (convertido automaticamente dos registros diários)"}

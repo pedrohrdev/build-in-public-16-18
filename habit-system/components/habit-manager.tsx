@@ -1,11 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { Habit, Preferences } from "@/lib/preferences";
+import { HABIT_UNIT_META, HABIT_UNIT_OPTIONS, type Habit, type Preferences } from "@/lib/preferences";
 import { useCloud } from "./firebase-provider";
 import { input } from "./overlays";
-
-const unitLabel: Record<Habit["unit"], string> = { min: "Tempo", pages: "Páginas", count: "Quantidade" };
 
 export function HabitManager({ preferences }: { preferences: Preferences }) {
   const { savePreferences } = useCloud();
@@ -76,7 +74,7 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
                   ) : (
                     <span className={`min-w-0 flex-1 text-sm ${habit.enabled ? "text-foreground" : "text-muted"}`}>{habit.label}</span>
                   )}
-                  <span className="hidden shrink-0 text-xs text-muted sm:inline">{unitLabel[habit.unit]}</span>
+                  <span className="hidden shrink-0 text-xs text-muted sm:inline">{HABIT_UNIT_META[habit.unit].shortLabel}</span>
                 </div>
                 <label className="flex cursor-pointer items-center justify-between gap-3 pl-5 text-xs text-muted sm:justify-end sm:pl-0">
                   <span>{habit.enabled ? "Ativo" : "Desativado"}</span>
@@ -87,12 +85,14 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
           </ul>
         )}
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto]">
+        <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_200px_auto]">
           <label className="sr-only" htmlFor="new-habit-name">Nome do novo hábito</label>
-          <input id="new-habit-name" className={input} value={label} maxLength={40} onChange={(event) => setLabel(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addHabit(); } }} placeholder="Novo hábito" />
+          <input id="new-habit-name" className={input} value={label} maxLength={40} onChange={(event) => setLabel(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addHabit(); } }} placeholder="Novo hábito (ex: Água, Corrida, Creatina...)" />
           <label className="sr-only" htmlFor="new-habit-unit">Como medir</label>
           <select id="new-habit-unit" className={input} value={unit} onChange={(event) => setUnit(event.target.value as Habit["unit"])}>
-            <option value="min">Tempo</option><option value="pages">Páginas</option><option value="count">Quantidade</option>
+            {HABIT_UNIT_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id} className="bg-[#182638] text-[#eef2f7]">{opt.label}</option>
+            ))}
           </select>
           <button type="button" onClick={addHabit} disabled={draft.length >= 30} className="rounded-full border border-border bg-[#33465d] px-5 py-2.5 text-sm font-medium text-[#f4f6f9] transition hover:bg-[#425a75] disabled:opacity-50 whitespace-nowrap">Adicionar</button>
         </div>

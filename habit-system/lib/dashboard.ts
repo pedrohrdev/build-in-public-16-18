@@ -182,10 +182,10 @@ export function buildDashboard(sourceDays: DayLite[], extras: MonthExtra[], toda
     }, today);
     return {
       key: k,
-      total: daysTotal + extra,
+      total: Math.round((daysTotal + extra) * 100) / 100,
       extra,
       studiedDays: active.length,
-      avgPerStudiedDay: active.length ? Math.round(daysTotal / active.length) : 0,
+      avgPerStudiedDay: active.length ? Math.round((daysTotal / active.length) * 100) / 100 : 0,
       best,
       currentStreak: s.current,
       bestStreak: s.best,
@@ -236,7 +236,7 @@ export function buildDashboard(sourceDays: DayLite[], extras: MonthExtra[], toda
     const eng = list.reduce((a, d) => a + (d.eng ?? 0), 0);
     return {
       label,
-      values: Object.fromEntries(keys.map(k => [k, list.length ? Math.round(list.reduce((sum, d) => sum + habitValue(d, k), 0) / list.length) : 0])),
+      values: Object.fromEntries(keys.map(k => [k, list.length ? Math.round((list.reduce((sum, d) => sum + habitValue(d, k), 0) / list.length) * 100) / 100 : 0])),
       minutes: list.length ? Math.round(list.reduce((sum, d) => sum + d.minutes, 0) / list.length) : 0,
       count: list.length,
       prog: list.length ? Math.round(prog / list.length) : 0,

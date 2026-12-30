@@ -3,7 +3,7 @@
 // Seções do painel. Cada aba (Hoje, Mês, Ano, ...) monta as suas a partir daqui.
 
 import { useHabits, usePreferences } from "./preferences-context";
-import { formatHabit, habitAmount } from "@/lib/preferences";
+import { formatHabit, HABIT_UNIT_META, HABIT_UNIT_OPTIONS, habitAmount } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import type { Dashboard, HabitKey, HabitStats } from "@/lib/dashboard";
@@ -299,14 +299,17 @@ export function Overview({ data }: { data: Dashboard }) {
       }
     >
       <div className="grid gap-4 lg:grid-cols-5">
-        {(["min", "pages", "count"] as const).filter(unit => KEYS.some(k => HABITS[k].unit === unit)).map(unit => {
+        {HABIT_UNIT_OPTIONS.map((o) => o.id).filter(unit => KEYS.some(k => HABITS[k].unit === unit)).map(unit => {
           const keys = KEYS.filter(k => HABITS[k].unit === unit);
-          const label = unit === "min" ? "Tempo" : unit === "pages" ? "Páginas" : "Quantidade";
+          const meta = HABIT_UNIT_META[unit];
+          const label = meta.groupLabel;
           const format = (v: number) => formatHabit(v, unit);
           const legend = keys.map(k => ({ label: HABITS[k].label, color: HABITS[k].color }));
           return <div key={unit} className="contents">
-            <Card className="lg:col-span-3"><div className="mb-4 font-medium">{label} acumulado</div><Legend items={legend} /><AreaChart dates={data.timeline} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: habits[k].cumulative.map(c => c.value) }))} format={format} tickFormat={format} unit={unit === "min" ? 60 : 1} fill={false} /></Card>
-            <Card className="lg:col-span-2"><div className="mb-4 font-medium">{label} por mês</div><Legend items={legend} /><BarChart labels={months.map(m => m.label)} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: months.map(m => m.values[k] ?? 0) }))} format={format} tickFormat={format} unit={unit === "min" ? 60 : 1} /></Card>
+            {meta.aggregateMode === "sum" && (
+              <Card className="lg:col-span-3"><div className="mb-4 font-medium">{label} acumulado</div><Legend items={legend} /><AreaChart dates={data.timeline} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: habits[k].cumulative.map(c => c.value) }))} format={format} tickFormat={format} unit={unit === "min" ? 60 : 1} fill={false} /></Card>
+            )}
+            <Card className={meta.aggregateMode === "sum" ? "lg:col-span-2" : "lg:col-span-3"}><div className="mb-4 font-medium">{meta.aggregateMode === "avg" ? `${label} (soma mensal)` : `${label} por mês`}</div><Legend items={legend} /><BarChart labels={months.map(m => m.label)} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: months.map(m => m.values[k] ?? 0) }))} format={format} tickFormat={format} unit={unit === "min" ? 60 : 1} /></Card>
             <Card className="lg:col-span-3"><div className="mb-4 font-medium">{label}: média por dia da semana</div><BarChart labels={weekday.map(w => w.label)} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: weekday.map(w => w.values[k] ?? 0) }))} format={format} tickFormat={format} unit={unit === "min" ? 30 : 1} height={180} /></Card>
           </div>;
         })}
@@ -343,6 +346,9 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
   const fmt = (key: string) => HABITS[key].format;
   const extraNote = stats.extra > 0 ? `inclui ${fmt(k)(stats.extra)} de resumos mensais` : null;
   const cfg = HABITS[k];
+  const unitMeta = HABIT_UNIT_META[cfg.unit];
+  const isAvg = unitMeta.aggregateMode === "avg";
+  const isMin = cfg.unit === "min";
   const f = fmt(k);
   const { openDay } = useOverlays();
   const titles: Record<HabitKey, string> = {
@@ -350,17 +356,19 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
     english: "Inglês, dia após dia",
     reading: "Páginas viradas",
   };
+  const mainValue = isAvg ? stats.avgPerStudiedDay : stats.total;
+  const mainFormat = isMin ? formatHours : isAvg || cfg.unit === "currency" || cfg.unit === "liters" || cfg.unit === "km" ? f : (n: number) => `${Math.round(n).toLocaleString("pt-BR")}`;
 
   return (
     <Section id={k} eyebrow={cfg.label} color={cfg.color} title={titles[k] ?? cfg.label}>
       <div className="grid gap-4 lg:grid-cols-4">
         <Card className="flex flex-col justify-between lg:row-span-2">
           <div>
-            <div className="text-sm text-muted">total</div>
-            <div className="text-5xl font-semibold tracking-tight md:text-6xl" style={{ color: cfg.color }}>
-              <CountUp value={stats.total} format={cfg.unit !== "min" ? (n) => `${Math.round(n)}` : formatHours} />
+            <div className="text-sm text-muted">{isAvg ? "média" : "total"}</div>
+            <div className="text-4xl font-semibold tracking-tight md:text-5xl" style={{ color: cfg.color }}>
+              <CountUp value={mainValue} format={mainFormat} />
             </div>
-            <div className="text-sm text-muted">{cfg.unit === "pages" ? "páginas" : cfg.unit === "count" ? "vezes" : "de atividade registrada"}</div>
+            <div className="text-sm text-muted">{unitMeta.totalSuffix}</div>
             {extraNote && <div className="mt-1 text-xs text-faint">{extraNote}</div>}
           </div>
           <dl className="mt-8 space-y-4 text-sm">
@@ -390,13 +398,20 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
           )}
         </Card>
         <Card className="lg:col-span-3" delay={0.06}>
-          <div className="mb-5 font-medium">Acumulado</div>
+          <div className="mb-5 font-medium">{isAvg ? "Registros no período" : "Acumulado"}</div>
           <AreaChart
-            dates={stats.cumulative.map((c) => c.date)}
-            series={[{ key: k, label: cfg.label.toLowerCase(), color: cfg.color, values: stats.cumulative.map((c) => c.value) }]}
+            dates={isAvg ? data.days.map((d) => d.date) : stats.cumulative.map((c) => c.date)}
+            series={[
+              {
+                key: k,
+                label: cfg.label.toLowerCase(),
+                color: cfg.color,
+                values: isAvg ? data.days.map((d) => cfg.of(d)) : stats.cumulative.map((c) => c.value),
+              },
+            ]}
             format={cfg.format}
-            tickFormat={cfg.unit !== "min" ? (v) => `${Math.round(v)}` : tickHours}
-            unit={cfg.unit !== "min" ? 1 : 60}
+            tickFormat={isMin ? tickHours : cfg.format}
+            unit={isMin ? 60 : 1}
             height={220}
           />
         </Card>
@@ -405,8 +420,8 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
           <BarChart
             labels={stats.monthly.map((m) => m.label.slice(0, 3))}
             series={[{ key: k, label: cfg.label.toLowerCase(), color: cfg.color, values: stats.monthly.map((m) => m.value) }]}
-            format={cfg.unit !== "min" ? (v) => `${Math.round(v)}` : (v) => formatHours(v)}
-            unit={cfg.unit !== "min" ? 1 : 60}
+            format={isMin ? (v) => formatHours(v) : cfg.format}
+            unit={isMin ? 60 : 1}
             height={180}
           />
         </Card>

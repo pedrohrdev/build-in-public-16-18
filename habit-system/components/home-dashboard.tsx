@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import type { Dashboard } from "@/lib/dashboard";
-import { habitAmount } from "@/lib/preferences";
+import { HABIT_UNIT_META, habitAmount } from "@/lib/preferences";
 import { addDays, formatDuration, formatHours, longDate } from "@/lib/format";
 import { AreaChart, BarChart } from "./charts";
 import { useHabits, usePreferences } from "./preferences-context";
@@ -59,10 +59,17 @@ export function HomeDashboard({ data }: { data: Dashboard }) {
           <div className="evoluo-activity-list">
             {Object.entries(habits).map(([key, cfg]) => {
               const value = now ? habitAmount(now, key) : 0;
-              const goal = Math.max(1, data.habits[key]?.avgPerStudiedDay ?? 1);
+              const isBool = cfg.unit === "boolean";
+              const boolRecorded = isBool && now && (now.custom?.[key] === 0 || now.custom?.[key] === 1);
+              const goal = isBool ? 1 : Math.max(1, data.habits[key]?.avgPerStudiedDay ?? 1);
               const done = value >= goal;
+              const valueText = isBool
+                ? boolRecorded
+                  ? cfg.format(value)
+                  : "Pendente"
+                : `${value ? cfg.format(value) : "0"}`;
               return <button key={key} className="evoluo-activity" onClick={() => now ? openDay(today, key) : openNew()}>
-                <span className="evoluo-habit-icon"><Glyph name={key}/></span><span className="evoluo-habit-name">{cfg.label}</span><span className="evoluo-habit-value">{value ? cfg.format(value) : "0"} <i>/ {cfg.format(goal)}</i></span><span className="evoluo-progress"><span style={{ width: `${Math.min(100, value / goal * 100)}%` }}/></span><span className={`evoluo-status ${done ? "done" : value ? "progress" : "pending"}`}><i/>{done ? "Concluído" : value ? "Em andamento" : "Pendente"}</span>
+                <span className="evoluo-habit-icon"><Glyph name={key}/></span><span className="evoluo-habit-name">{cfg.label}</span><span className="evoluo-habit-value">{valueText}{!isBool && <> <i>/ {cfg.format(goal)}</i></>}</span><span className="evoluo-progress"><span style={{ width: `${Math.min(100, value / goal * 100)}%` }}/></span><span className={`evoluo-status ${done ? "done" : value ? "progress" : "pending"}`}><i/>{done ? "Concluído" : value ? "Em andamento" : "Pendente"}</span>
               </button>;
             })}
             {!Object.keys(habits).length && <p className="evoluo-empty">Ative um hábito em Personalizar para acompanhar seu dia.</p>}
@@ -93,7 +100,9 @@ export function HomeDashboard({ data }: { data: Dashboard }) {
         const recent = stat.monthly.slice(-1)[0]?.value ?? 0;
         const prior = stat.monthly.slice(-2, -1)[0]?.value ?? 0;
         const delta = prior ? Math.round((recent - prior) / prior * 100) : null;
-        return <article key={key} className="evoluo-summary-card"><span className="evoluo-habit-icon"><Glyph name={key}/></span><h3>{cfg.label}</h3><strong>{cfg.unit === "min" ? formatHours(stat.total) : cfg.format(stat.total)}</strong>{delta != null && <span className={`evoluo-summary-change ${delta < 0 ? "negative" : ""}`}>{delta >= 0 ? "↑" : "↓"} {Math.abs(delta)}%</span>}<div className="evoluo-spark" aria-label="Tendência mensal">{trend.map((v, i) => <i key={i} style={{ height: `${Math.max(8, v / max * 100)}%` }}/>)}</div></article>;
+        const isAvg = HABIT_UNIT_META[cfg.unit].aggregateMode === "avg";
+        const displayValue = isAvg ? cfg.format(stat.avgPerStudiedDay) : cfg.unit === "min" ? formatHours(stat.total) : cfg.format(stat.total);
+        return <article key={key} className="evoluo-summary-card"><span className="evoluo-habit-icon"><Glyph name={key}/></span><h3>{cfg.label}</h3><strong>{displayValue}</strong>{delta != null && <span className={`evoluo-summary-change ${delta < 0 ? "negative" : ""}`}>{delta >= 0 ? "↑" : "↓"} {Math.abs(delta)}%</span>}<div className="evoluo-spark" aria-label="Tendência mensal">{trend.map((v, i) => <i key={i} style={{ height: `${Math.max(8, v / max * 100)}%` }}/>)}</div></article>;
       })}</div></section>
     </>
   );

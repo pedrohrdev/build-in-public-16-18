@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BUILTIN_HABITS, DEFAULT_PREFERENCES, validatePreferences } from "../lib/preferences.ts";
+import { BUILTIN_HABITS, DEFAULT_PREFERENCES, formatHabit, formatHabitInputValue, parseHabitValue, validatePreferences } from "../lib/preferences.ts";
 import { buildDashboard, computeExtras, type DayLite } from "../lib/dashboard.ts";
 import { loadLogs, toDayLite, toSummaryLite } from "../lib/logs.ts";
 
@@ -86,3 +86,26 @@ test("English-only and custom-only Markdown still parse notes, learning and valu
     assert.equal(logs.days[1].custom?.["custom-walk"], 45);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("all new habit unit types parse and format correctly", () => {
+  const noopDuration = () => null;
+  assert.equal(parseHabitValue("Sim", { label: "Meditar", unit: "boolean" }, noopDuration), 1);
+  assert.equal(parseHabitValue("não", { label: "Meditar", unit: "boolean" }, noopDuration), 0);
+  assert.equal(parseHabitValue("2,5", { label: "Água", unit: "liters" }, noopDuration), 2.5);
+  assert.equal(parseHabitValue("5.25", { label: "Corrida", unit: "km" }, noopDuration), 5.25);
+  assert.equal(parseHabitValue("R$ 150,50", { label: "Reserva", unit: "currency" }, noopDuration), 150.5);
+  assert.equal(parseHabitValue("8,5", { label: "Humor", unit: "rating" }, noopDuration), 8.5);
+  assert.equal(parseHabitValue("95", { label: "Foco", unit: "percent" }, noopDuration), 95);
+  assert.throws(() => parseHabitValue("11", { label: "Humor", unit: "rating" }, noopDuration));
+  assert.throws(() => parseHabitValue("105", { label: "Foco", unit: "percent" }, noopDuration));
+  assert.throws(() => parseHabitValue("2.5", { label: "Passos", unit: "steps" }, noopDuration));
+  assert.equal(formatHabit(1, "boolean"), "Sim");
+  assert.equal(formatHabit(0, "boolean"), "Não");
+  assert.equal(formatHabit(2.5, "liters"), "2,5 L");
+  assert.equal(formatHabit(150.5, "currency"), "R$ 150,50");
+  assert.equal(formatHabit(8.5, "rating"), "8,5/10");
+  assert.equal(formatHabit(95, "percent"), "95%");
+  assert.equal(formatHabitInputValue(2.5, "liters"), "2,5");
+  assert.equal(formatHabitInputValue(1, "boolean"), "1");
+});
+

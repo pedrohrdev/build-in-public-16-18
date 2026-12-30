@@ -1,7 +1,7 @@
 "use client";
 
 import { useHabits, usePreferences } from "./preferences-context";
-import { fieldName, formatHabit, habitAmount } from "@/lib/preferences";
+import { fieldName, formatHabitInputValue, HABIT_UNIT_META, habitAmount, type HabitUnit } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { NewDayState } from "@/app/actions";
@@ -62,9 +62,58 @@ function Backdrop({ onClose }: { onClose: () => void }) {
 
 /* ------------------------------------------------------------- dia */
 
-function rawHabitValue(amount: number, unit: "min" | "pages" | "count") {
-  if (!amount) return "";
-  return unit === "min" ? formatHabit(amount, "min") : String(amount);
+function dayHabitDefault(d: DayLite, id: string, unit: HabitUnit) {
+  if (unit === "boolean") {
+    const raw = d.custom?.[id];
+    return raw === 1 ? "1" : raw === 0 ? "0" : "";
+  }
+  return formatHabitInputValue(habitAmount(d, id), unit);
+}
+
+function habitHasRecord(d: DayLite, id: string, unit: HabitUnit) {
+  if (unit === "boolean") {
+    const raw = d.custom?.[id];
+    return raw === 0 || raw === 1;
+  }
+  return habitAmount(d, id) > 0;
+}
+
+function HabitValueInput({
+  id,
+  unit,
+  defaultValue,
+  monthly = false,
+}: {
+  id: string;
+  unit: HabitUnit;
+  defaultValue?: string;
+  monthly?: boolean;
+}) {
+  const meta = HABIT_UNIT_META[unit];
+  if (meta.inputKind === "boolean") {
+    return (
+      <select name={fieldName(id)} defaultValue={defaultValue ?? ""} className={input}>
+        <option value="" className="bg-[#182638] text-[#eef2f7]">
+          Sem registro
+        </option>
+        <option value="1" className="bg-[#182638] text-[#eef2f7]">
+          Sim
+        </option>
+        <option value="0" className="bg-[#182638] text-[#eef2f7]">
+          Não
+        </option>
+      </select>
+    );
+  }
+  return (
+    <input
+      name={fieldName(id)}
+      defaultValue={defaultValue}
+      placeholder={monthly ? meta.monthlyPlaceholder : meta.placeholder}
+      inputMode={meta.inputKind === "duration" ? "text" : meta.inputKind === "decimal" ? "decimal" : "numeric"}
+      className={input}
+    />
+  );
 }
 
 function DayModal({
@@ -119,6 +168,7 @@ function DayModal({
 
   const focusedHabit = habitId ? HABITS[habitId] : undefined;
   const focusedAmount = focusedHabit ? habitAmount(d, focusedHabit.id) : 0;
+  const focusedHasRecord = focusedHabit ? habitHasRecord(d, focusedHabit.id, focusedHabit.unit) : false;
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -135,7 +185,7 @@ function DayModal({
   const chips = [
     ...Object.values(HABITS).map((h) => ({
       label: h.label,
-      value: habitAmount(d, h.id) ? h.format(habitAmount(d, h.id)) : null,
+      value: habitHasRecord(d, h.id, h.unit) ? h.format(habitAmount(d, h.id)) : null,
       color: h.color,
     })),
     { label: "nota do dia", value: d.score != null ? `${d.score}/10` : null, color: "var(--accent)" },
@@ -199,7 +249,7 @@ function DayModal({
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-border bg-card-2 p-5">
                     <div className="text-3xl font-semibold tabular-nums" style={{ color: focusedHabit.color }}>
-                      {focusedAmount > 0 ? focusedHabit.format(focusedAmount) : "Sem registro"}
+                      {focusedHasRecord ? focusedHabit.format(focusedAmount) : "Sem registro"}
                     </div>
                     <div className="mt-1 flex items-center gap-1.5 text-sm text-muted">
                       <span className="h-2 w-2 rounded-full" style={{ background: focusedHabit.color }} />
@@ -268,20 +318,16 @@ function DayModal({
                       <span className="flex items-center gap-1.5 text-sm text-muted">
                         <span className="h-2 w-2 rounded-full" style={{ background: focusedHabit.color }} />
                         {focusedHabit.label}{" "}
-                        <span className="text-xs">
-                          ({focusedHabit.unit === "min" ? "tempo, ex: 1h30 ou 45min" : focusedHabit.unit === "pages" ? "páginas" : "vezes"})
-                        </span>
+                        <span className="text-xs">({HABIT_UNIT_META[focusedHabit.unit].hint})</span>
                       </span>
-                      <input
-                        name={fieldName(focusedHabit.id)}
-                        defaultValue={rawHabitValue(focusedAmount, focusedHabit.unit)}
-                        placeholder={focusedHabit.unit === "min" ? "45min" : "10"}
-                        inputMode={focusedHabit.unit === "min" ? "text" : "numeric"}
-                        className={input}
+                      <HabitValueInput
+                        id={focusedHabit.id}
+                        unit={focusedHabit.unit}
+                        defaultValue={dayHabitDefault(d, focusedHabit.id, focusedHabit.unit)}
                       />
                     </label>
                     <p className="text-xs text-muted">
-                      Apenas <span className="font-medium text-foreground">{focusedHabit.label}</span> será alterado neste dia. Deixe em branco para zerar este hábito.
+                      Apenas <span className="font-medium text-foreground">{focusedHabit.label}</span> será alterado neste dia. Deixe em branco para remover este registro.
                     </p>
                   </>
                 ) : (
@@ -292,16 +338,12 @@ function DayModal({
                           <span className="flex items-center gap-1.5 text-sm text-muted">
                             <span className="h-2 w-2 rounded-full" style={{ background: h.color }} />
                             {h.label}{" "}
-                            <span className="text-xs">
-                              ({h.unit === "min" ? "tempo" : h.unit === "pages" ? "páginas" : "vezes"})
-                            </span>
+                            <span className="text-xs">({HABIT_UNIT_META[h.unit].shortLabel})</span>
                           </span>
-                          <input
-                            name={fieldName(h.id)}
-                            defaultValue={rawHabitValue(habitAmount(d, h.id), h.unit)}
-                            placeholder={h.unit === "min" ? "45min" : "10"}
-                            inputMode={h.unit === "min" ? "text" : "numeric"}
-                            className={input}
+                          <HabitValueInput
+                            id={h.id}
+                            unit={h.unit}
+                            defaultValue={dayHabitDefault(d, h.id, h.unit)}
                           />
                         </label>
                       ))}
@@ -502,8 +544,17 @@ export function Burst() {
 
 export function HabitFields({ monthly = false }: { monthly?: boolean }) {
   const habits = useHabits();
-  return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{Object.values(habits).map(h => <label key={h.id} className="block space-y-1.5">
-    <span className="flex items-center gap-1.5 text-sm text-muted"><span className="h-2 w-2 rounded-full" style={{ background: h.color }} />{h.label} <span className="text-xs">({h.unit === "min" ? "tempo" : h.unit === "pages" ? "páginas" : "vezes"})</span></span>
-    <input name={fieldName(h.id)} placeholder={h.unit === "min" ? monthly ? "20h" : "45min" : "10"} inputMode={h.unit === "min" ? "text" : "numeric"} className={input} />
-  </label>)}</div>;
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {Object.values(habits).map((h) => (
+        <label key={h.id} className="block space-y-1.5">
+          <span className="flex items-center gap-1.5 text-sm text-muted">
+            <span className="h-2 w-2 rounded-full" style={{ background: h.color }} />
+            {h.label} <span className="text-xs">({HABIT_UNIT_META[h.unit].shortLabel})</span>
+          </span>
+          <HabitValueInput id={h.id} unit={h.unit} monthly={monthly} />
+        </label>
+      ))}
+    </div>
+  );
 }
