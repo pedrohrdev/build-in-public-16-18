@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, motion, useInView, useReducedMotion, useScroll, useSpring } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -126,12 +126,12 @@ export function Ring({
   );
 }
 
-export function ScrollProgress() {
-  const { scrollYProgress } = useScroll();
+export function ScrollProgress({ container }: { container?: RefObject<HTMLElement | null> }) {
+  const { scrollYProgress } = useScroll(container ? { container } : undefined);
   const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 30 });
   return (
     <motion.div
-      className="fixed inset-x-0 top-0 z-50 h-[3px] origin-left"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left"
       style={{ scaleX, background: "linear-gradient(90deg, var(--prog), var(--accent), var(--read))" }}
     />
   );

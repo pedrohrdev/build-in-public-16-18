@@ -5,7 +5,7 @@ import { CloudDataProvider, useCloud } from "./firebase-provider";
 import { PreferencesContext } from "./preferences-context";
 import { activeHabits } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildDashboard, computeExtras } from "@/lib/dashboard";
 import { CommitsSection, GithubProvider } from "./commits";
 import { OverlayProvider } from "./overlays";
@@ -181,17 +181,22 @@ function DashboardShell({ today: serverToday }: { today: string }) {
   const extras = useMemo(() => computeExtras(days, summaries), [days, summaries]);
   const all = useMemo(() => buildDashboard(days, extras, today, preferences), [days, extras, today, preferences]);
   const loggedDates = useMemo(() => new Set(days.map((d) => d.date)), [days]);
+  const mainRef = useRef<HTMLElement>(null);
   const hash = useHash();
   const tab = tabOf(hash);
   const settingsActive = editing || !configured;
 
   useEffect(() => {
-    if (settingsActive) window.scrollTo({ top: 0, behavior: "auto" });
+    if (settingsActive) {
+      mainRef.current?.scrollTo({ top: 0, behavior: "auto" });
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
   }, [settingsActive]);
 
   // Trocou de aba: volta ao topo. Veio de um link para uma seção: rola até ela.
   useEffect(() => {
     if (!hash || TABS.some((t) => t.id === hash)) {
+      mainRef.current?.scrollTo({ top: 0 });
       window.scrollTo({ top: 0 });
       return;
     }
@@ -240,7 +245,6 @@ function DashboardShell({ today: serverToday }: { today: string }) {
     <PreferencesContext.Provider value={preferences}>
       <GithubProvider enabled={preferences.github}>
         <OverlayProvider days={all.days} today={today}>
-          <ScrollProgress />
           <div className="evoluo-layout">
             <AppNavigation
               tab={tab}
@@ -249,7 +253,8 @@ function DashboardShell({ today: serverToday }: { today: string }) {
               onNavigate={() => setEditing(false)}
               settingsActive={settingsActive}
             />
-            <main className="evoluo-main">
+            <main ref={mainRef} className="evoluo-main">
+              <ScrollProgress container={mainRef} />
               {settingsActive ? (
                 <SettingsPage initial={preferences} firstRun={!configured} onClose={() => setEditing(false)} />
               ) : (

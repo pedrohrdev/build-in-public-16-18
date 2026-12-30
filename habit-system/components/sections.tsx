@@ -689,7 +689,7 @@ export function Fab({ logged }: { logged: boolean }) {
   return (
     <motion.button
       onClick={openNew}
-      className="fixed right-6 bottom-6 z-30 flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink shadow-[0_12px_36px_-8px_rgba(0,0,0,0.55)] transition hover:brightness-105 whitespace-nowrap"
+      className="fixed right-6 bottom-6 z-30 flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink shadow-[0_12px_36px_-8px_rgba(0,0,0,0.55)] transition hover:brightness-105 whitespace-nowrap md:right-16"
       initial={{ scale: 0.9, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       whileHover={{ scale: 1.03 }}
