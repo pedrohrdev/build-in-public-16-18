@@ -31,6 +31,7 @@ type CloudCtx = {
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   savePreferences: (prefs: Preferences, markConfigured?: boolean) => Promise<NewDayState>;
+  deleteHabit: (habitId: string) => Promise<NewDayState>;
   createDay: (formData: FormData) => Promise<NewDayState>;
   updateDay: (date: string, formData: FormData, habitOnlyId?: string) => Promise<NewDayState>;
   createMonthSummary: (formData: FormData) => Promise<NewDayState>;
@@ -189,6 +190,28 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       }
     },
     [user, preferences, hasPrefsDoc, days, summaries],
+  );
+
+  const deleteHabit = useCallback(
+    async (habitId: string): Promise<NewDayState> => {
+      if (!user) return { ok: false, message: "Entre com sua conta Google para excluir." };
+      const target = preferences.habits.find((h) => h.id === habitId);
+      if (!target) return { ok: false, message: "Hábito não encontrado." };
+      const remaining = preferences.habits.filter((h) => h.id !== habitId);
+      if (!remaining.some((h) => h.enabled)) {
+        return { ok: false, message: "Você precisa manter pelo menos um hábito ativo. Crie ou ative outro antes de excluir este." };
+      }
+      try {
+        const next = validatePreferences({ ...preferences, habits: remaining });
+        await saveUserPreferences(user.uid, next, configured, hasPrefsDoc);
+        setPreferences(next);
+        setHasPrefsDoc(true);
+        return { ok: true, message: `Hábito "${target.label}" excluído.` };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "Não foi possível excluir o hábito." };
+      }
+    },
+    [user, preferences, configured, hasPrefsDoc],
   );
 
   const createDay = useCallback(
@@ -451,6 +474,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       signOut: signOutUser,
       refresh,
       savePreferences: savePrefs,
+      deleteHabit,
       createDay,
       updateDay,
       createMonthSummary,
@@ -470,6 +494,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       signOutUser,
       refresh,
       savePrefs,
+      deleteHabit,
       createDay,
       updateDay,
       createMonthSummary,
