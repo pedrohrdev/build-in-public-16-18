@@ -1,7 +1,7 @@
-import type { DayLite, SummaryLite } from "./dashboard";
-import { computeExtras } from "./dashboard";
-import { addDays, monthEnd } from "./format";
-import { HABIT_UNIT_META, habitAmount, type Habit } from "./preferences";
+import type { DayLite, SummaryLite } from "./dashboard.ts";
+import { computeExtras } from "./dashboard.ts";
+import { addDays, monthEnd } from "./format.ts";
+import { HABIT_UNIT_META, habitAmount, type Habit } from "./preferences.ts";
 
 export type GoalPeriod = "annual" | "quarterly" | "monthly" | "weekly" | "daily" | "custom";
 export type GoalStatus = "not_started" | "in_progress" | "completed" | "paused";

@@ -10,14 +10,15 @@ import {
   deleteCloudGoalTask,
   deleteCloudGoalUpdate,
   loadGoalDetails,
+  recordCloudGoalProgressAtomic,
   updateCloudGoalTask,
 } from "@/lib/firestore-store";
+import { computeGoalProgressUpdate } from "@/lib/integrity";
 import {
   GOAL_BOUNDS,
   PERIOD_LABEL,
   STATUS_META,
   STORED_STATUS_OPTIONS,
-  clampProgress,
   formatGoalValue,
   getAncestorChain,
   getDirectChildren,
@@ -49,6 +50,7 @@ type GoalDetailModalProps = {
   onDelete: (goal: Goal) => Promise<void>;
   onCreateChild: (parentId: string, period: GoalPeriod) => void;
   onUpdateGoal: (next: Goal) => Promise<void>;
+  onGoalUpdated: (next: Goal) => void;
 };
 
 export function GoalDetailModal(props: GoalDetailModalProps) {
@@ -107,6 +109,7 @@ function GoalDetailInner({
   onDelete,
   onCreateChild,
   onUpdateGoal,
+  onGoalUpdated,
 }: Omit<GoalDetailModalProps, "goal"> & { goal: Goal }) {
   const [tasks, setTasks] = useState<GoalTask[]>([]);
   const [updates, setUpdates] = useState<GoalUpdate[]>([]);
@@ -183,50 +186,40 @@ function GoalDetailInner({
     setSubError(null);
     setUpdateMsg(null);
     try {
-      const isQuant = goal.trackingType === "quantitative" && !resolved.linkedHabit;
-      let nextProg = resolved.progress;
-      let nextVal: number | null = resolved.currentValue;
-
       if (resolved.linkedHabit) {
-        nextVal = resolved.currentValue;
-        nextProg = resolved.progress;
-      } else if (isQuant) {
-        const parsedVal = Number(valInput.replace(",", "."));
-        if (!Number.isFinite(parsedVal) || parsedVal < 0) throw new Error("Informe um valor válido.");
-        nextVal = parsedVal;
-        const start = goal.startValue ?? 0;
-        const target = goal.targetValue ?? 0;
-        nextProg = target > start ? clampProgress(((parsedVal - start) / (target - start)) * 100) : 0;
+        const snap: GoalUpdate = {
+          id: makeSafeId("upd"),
+          goalId: goal.id,
+          date: updateDate || today,
+          progress: resolved.progress,
+          value: resolved.currentValue,
+          note: updateNote.trim().slice(0, GOAL_BOUNDS.MAX_UPDATE_NOTE),
+          createdAt: Date.now(),
+        };
+        await createCloudGoalUpdate(uid, snap);
+        setUpdates((prev) => [...prev, snap].sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0)));
       } else {
-        const parsedProg = Number(progInput.replace(",", "."));
-        if (!Number.isFinite(parsedProg) || parsedProg < 0 || parsedProg > 100) {
-          throw new Error("Informe um percentual entre 0 e 100.");
-        }
-        nextProg = clampProgress(parsedProg);
-        nextVal = null;
-      }
-
-      const snap: GoalUpdate = {
-        id: makeSafeId("upd"),
-        goalId: goal.id,
-        date: updateDate || today,
-        progress: nextProg,
-        value: nextVal,
-        note: updateNote.trim().slice(0, GOAL_BOUNDS.MAX_UPDATE_NOTE),
-        createdAt: Date.now(),
-      };
-
-      await createCloudGoalUpdate(uid, snap);
-      setUpdates((prev) => [...prev, snap].sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0)));
-
-      if (!resolved.linkedHabit) {
-        const nextStatus: GoalStatus = nextProg >= 100 ? "completed" : nextProg > 0 && goal.status === "not_started" ? "in_progress" : goal.status;
-        await onUpdateGoal({
+        const isQuant = goal.trackingType === "quantitative";
+        const parsedInput = Number((isQuant ? valInput : progInput).replace(",", "."));
+        const { nextProgress, nextValue, nextStatus } = computeGoalProgressUpdate(goal, parsedInput, isQuant);
+        const snap: GoalUpdate = {
+          id: makeSafeId("upd"),
+          goalId: goal.id,
+          date: updateDate || today,
+          progress: nextProgress,
+          value: nextValue,
+          note: updateNote.trim().slice(0, GOAL_BOUNDS.MAX_UPDATE_NOTE),
+          createdAt: Date.now(),
+        };
+        const updatedGoal: Goal = {
           ...goal,
-          progress: nextProg,
-          currentValue: isQuant ? nextVal : goal.currentValue,
+          progress: nextProgress,
+          currentValue: isQuant ? nextValue : goal.currentValue,
           status: nextStatus,
-        });
+        };
+        await recordCloudGoalProgressAtomic(uid, updatedGoal, snap);
+        setUpdates((prev) => [...prev, snap].sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0)));
+        onGoalUpdated(updatedGoal);
       }
 
       setUpdateNote("");

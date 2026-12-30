@@ -10,12 +10,19 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
+  writeBatch,
+  type DocumentData,
+  type Query,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { handleFirestoreError, OperationType } from "./firestore-errors";
 import { DEFAULT_PREFERENCES, stripUnusedBuiltinHabits, validatePreferences, type Preferences } from "./preferences";
+import { assertValidDayScore, planGoalDeletionBatches } from "./integrity";
 import type { DayLite, Report, SummaryLite } from "./dashboard";
 import type { Goal, GoalPeriod, GoalStatus, GoalTask, GoalTrackingType, GoalUpdate } from "./goals";
 import { GOAL_BOUNDS, clampProgress } from "./goals";
@@ -61,7 +68,7 @@ function sanitizeDayFields(day: DayLite) {
     eng,
     pages,
     minutes,
-    score: clampOptNum(day.score, 100),
+    score: assertValidDayScore(day.score),
     studied: Boolean(day.studied || minutes > 0 || (pages ?? 0) > 0 || Object.values(custom).some((v) => v > 0)),
     study: clampStr(day.study, MAX_TEXT),
     learned: clampStr(day.learned, MAX_TEXT),
@@ -410,12 +417,124 @@ export async function updateCloudGoal(uid: string, goal: Goal) {
   }
 }
 
-export async function deleteCloudGoal(uid: string, goalId: string) {
-  const path = `users/${uid}/goals/${goalId}`;
+async function listDocsPaged(collectionPath: string, uid: string, pageSize = 400): Promise<QueryDocumentSnapshot<DocumentData>[]> {
+  const results: QueryDocumentSnapshot<DocumentData>[] = [];
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  while (true) {
+    const q: Query<DocumentData> = cursor
+      ? query(collection(db, collectionPath), where("ownerId", "==", uid), startAfter(cursor), limit(pageSize))
+      : query(collection(db, collectionPath), where("ownerId", "==", uid), limit(pageSize));
+    const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+    if (snap.empty) break;
+    results.push(...snap.docs);
+    if (snap.size < pageSize) break;
+    cursor = snap.docs[snap.docs.length - 1];
+  }
+  return results;
+}
+
+export type GoalDeletionSummary = {
+  deletedTasks: number;
+  deletedUpdates: number;
+  unlinkedChildren: number;
+  batchesCommitted: number;
+};
+
+// Deletes a goal together with its subcollections (tasks, updates) and unlinks
+// direct child goals (setting parentGoalId: null). Uses a single atomic WriteBatch
+// when total operations fit within Firestore's limit; otherwise chunks safely so
+// the parent goal document is deleted strictly in the final batch.
+export async function deleteCloudGoal(uid: string, goalId: string): Promise<GoalDeletionSummary> {
+  const goalsPath = `users/${uid}/goals`;
+  const goalPath = `${goalsPath}/${goalId}`;
+  const tasksPath = `${goalPath}/tasks`;
+  const updatesPath = `${goalPath}/updates`;
+
+  let taskIds: string[] = [];
+  let updateIds: string[] = [];
+  let childGoalIds: string[] = [];
+
   try {
-    await deleteDoc(doc(db, path));
+    const [taskDocs, updateDocs, allGoalDocs] = await Promise.all([
+      listDocsPaged(tasksPath, uid),
+      listDocsPaged(updatesPath, uid),
+      listDocsPaged(goalsPath, uid),
+    ]);
+    taskIds = taskDocs.map((d) => d.id);
+    updateIds = updateDocs.map((d) => d.id);
+    childGoalIds = allGoalDocs
+      .filter((d) => d.id !== goalId && (d.data() as Record<string, unknown>).parentGoalId === goalId)
+      .map((d) => d.id);
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.LIST, goalPath);
+  }
+
+  const batches = planGoalDeletionBatches({ goalId, childGoalIds, taskIds, updateIds });
+  let committedBatches = 0;
+  let committedOps = 0;
+  const totalOps = childGoalIds.length + taskIds.length + updateIds.length + 1;
+
+  for (const ops of batches) {
+    const batch = writeBatch(db);
+    for (const op of ops) {
+      if (op.kind === "unlink_child") {
+        batch.update(doc(db, `${goalsPath}/${op.id}`), {
+          parentGoalId: null,
+          updatedAt: serverTimestamp(),
+        });
+      } else if (op.kind === "delete_task") {
+        batch.delete(doc(db, `${tasksPath}/${op.id}`));
+      } else if (op.kind === "delete_update") {
+        batch.delete(doc(db, `${updatesPath}/${op.id}`));
+      } else {
+        batch.delete(doc(db, goalPath));
+      }
+    }
+    try {
+      await batch.commit();
+      committedBatches += 1;
+      committedOps += ops.length;
+    } catch (error) {
+      if (committedBatches > 0) {
+        const msg = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `Exclusão parcialmente aplicada (${committedOps}/${totalOps} operações concluídas; a meta principal foi mantida para evitar registros órfãos). Recarregue e tente novamente. Detalhe: ${msg}`,
+        );
+      }
+      handleFirestoreError(error, OperationType.DELETE, goalPath);
+    }
+  }
+
+  return {
+    deletedTasks: taskIds.length,
+    deletedUpdates: updateIds.length,
+    unlinkedChildren: childGoalIds.length,
+    batchesCommitted: committedBatches,
+  };
+}
+
+// Atomically updates a goal document and creates its progress snapshot in a single WriteBatch.
+export async function recordCloudGoalProgressAtomic(uid: string, goal: Goal, update: GoalUpdate) {
+  const goalPath = `users/${uid}/goals/${goal.id}`;
+  const updatePath = `${goalPath}/updates/${update.id}`;
+  const batch = writeBatch(db);
+  batch.update(doc(db, goalPath), {
+    ...sanitizeGoalFields(goal),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, updatePath), {
+    ownerId: uid,
+    goalId: update.goalId,
+    date: update.date,
+    progress: clampProgress(update.progress),
+    value: clampGoalNum(update.value),
+    note: clampStr(update.note.trim(), GOAL_BOUNDS.MAX_UPDATE_NOTE),
+    createdAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, goalPath);
   }
 }
 

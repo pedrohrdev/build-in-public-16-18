@@ -12,7 +12,8 @@ import {
   updateCloudDay,
 } from "@/lib/firestore-store";
 import { formatDayMarkdown, formatSummaryMarkdown, parseDuration } from "@/lib/log-parser";
-import { activeHabits, DEFAULT_PREFERENCES, fieldName, hasHabitRecords, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
+import { activeHabits, DEFAULT_PREFERENCES, fieldName, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
+import { applyCustomHabitValue, assertPreferencesPreserveHistory, parseDayScore, reconcileHabitDeletion } from "@/lib/integrity";
 import { formatDuration, localToday } from "@/lib/format";
 import type { DayLite, NewDayState, Report, SummaryLite } from "@/lib/dashboard";
 
@@ -171,14 +172,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       if (!user) return { ok: false, message: "Entre com sua conta Google para salvar." };
       try {
         const next = validatePreferences(incomingPrefs);
-        for (const old of preferences.habits) {
-          const updated = next.habits.find((h) => h.id === old.id);
-          if (!updated && hasHabitRecords(old.id, days, summaries)) {
-            next.habits.push({ ...old, enabled: false });
-          } else if (updated && updated.unit !== old.unit) {
-            throw new Error("A unidade de um hábito existente não pode ser alterada. Crie outro hábito.");
-          }
-        }
+        assertPreferencesPreserveHistory(preferences.habits, next.habits, days, summaries);
         await saveUserPreferences(user.uid, next, markConfigured, hasPrefsDoc);
         setPreferences(next);
         setConfigured(markConfigured);
@@ -194,35 +188,50 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
   const deleteHabit = useCallback(
     async (habitId: string): Promise<NewDayState> => {
       if (!user) return { ok: false, message: "Entre com sua conta Google para excluir." };
-      const target = preferences.habits.find((h) => h.id === habitId);
-      if (!target) return { ok: false, message: "Hábito não encontrado." };
-      const remaining = preferences.habits.filter((h) => h.id !== habitId);
-      if (!remaining.some((h) => h.enabled)) {
-        return { ok: false, message: "Você precisa manter pelo menos um hábito ativo. Crie ou ative outro antes de excluir este." };
+      const outcome = reconcileHabitDeletion({
+        habits: preferences.habits,
+        habitId,
+        days,
+        summaries,
+      });
+      if (!outcome.ok) {
+        return { ok: false, message: outcome.message };
       }
       try {
-        const next = validatePreferences({ ...preferences, habits: remaining });
+        const next = validatePreferences({ ...preferences, habits: outcome.habits });
         await saveUserPreferences(user.uid, next, configured, hasPrefsDoc);
         setPreferences(next);
         setHasPrefsDoc(true);
-        return { ok: true, message: `Hábito "${target.label}" excluído.` };
+        return { ok: true, message: outcome.message };
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : "Não foi possível excluir o hábito." };
+        return { ok: false, message: error instanceof Error ? error.message : "Não foi possível atualizar o hábito." };
       }
     },
-    [user, preferences, configured, hasPrefsDoc],
+    [user, preferences, configured, hasPrefsDoc, days, summaries],
   );
 
   const createDay = useCallback(
     async (formData: FormData): Promise<NewDayState> => {
       if (!user) return { ok: false, message: "Entre com sua conta Google para registrar." };
       let values: Record<string, number>;
+      let score: number | null;
       try {
         values = readHabitValues(formData, preferences);
+        score = parseDayScore(formData.get("score") as string | null);
       } catch (error) {
         return { ok: false, message: (error as Error).message };
       }
-      const custom = Object.fromEntries(Object.entries(values).filter(([id]) => id.startsWith("custom-")));
+      let custom: Record<string, number> = {};
+      try {
+        for (const h of activeHabits(preferences)) {
+          if (!h.id.startsWith("custom-")) continue;
+          if (Object.prototype.hasOwnProperty.call(values, h.id)) {
+            custom = applyCustomHabitValue(custom, h, values[h.id]);
+          }
+        }
+      } catch (error) {
+        return { ok: false, message: (error as Error).message };
+      }
       const date = String(formData.get("date") ?? "");
       const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (!match) return { ok: false, message: "Data inválida." };
@@ -271,7 +280,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
         eng,
         pages,
         minutes: total,
-        score: null,
+        score,
         studied: total > 0 || (pages ?? 0) > 0 || Object.values(custom).some((v) => v > 0),
         study: "",
         learned,
@@ -322,35 +331,25 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
       let study = existing.study;
       let learned = existing.learned;
       let notes = existing.notes;
-      const custom: Record<string, number> = { ...(existing.custom ?? {}) };
+      let custom: Record<string, number> = { ...(existing.custom ?? {}) };
 
       try {
         if (habitOnlyId) {
+          const habit = preferences.habits.find((h) => h.id === habitOnlyId);
           const val = parseSingleHabit(habitOnlyId);
           if (habitOnlyId === "programming") prog = val;
           else if (habitOnlyId === "english") eng = val;
           else if (habitOnlyId === "reading") pages = val;
-          else if (val == null || val === 0) delete custom[habitOnlyId];
-          else custom[habitOnlyId] = val;
+          else if (habit) custom = applyCustomHabitValue(custom, habit, val);
         } else {
           for (const h of activeHabits(preferences)) {
             const val = parseSingleHabit(h.id);
             if (h.id === "programming") prog = val;
             else if (h.id === "english") eng = val;
             else if (h.id === "reading") pages = val;
-            else if (val == null || val === 0) delete custom[h.id];
-            else custom[h.id] = val;
+            else custom = applyCustomHabitValue(custom, h, val);
           }
-          const rawScore = String(formData.get("score") ?? "").trim().replace(",", ".");
-          if (!rawScore) {
-            score = null;
-          } else {
-            const parsedScore = Number(rawScore);
-            if (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 10) {
-              throw new Error("A nota do dia deve ser um número entre 0 e 10.");
-            }
-            score = parsedScore;
-          }
+          score = parseDayScore(formData.get("score") as string | null);
           study = String(formData.get("study") ?? "").trim();
           learned = String(formData.get("learned") ?? "").trim();
           notes = String(formData.get("notes") ?? "").trim();

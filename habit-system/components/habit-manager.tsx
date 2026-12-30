@@ -43,14 +43,19 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
       return;
     }
 
+    const hadRecords = hasHabitRecords(habit.id, days, summaries);
     setDeletingId(habit.id);
     try {
       const result = await deleteHabit(habit.id);
       if (!result?.ok) {
-        setError(result?.message ?? "Não foi possível excluir o hábito.");
+        setError(result?.message ?? "Não foi possível atualizar o hábito.");
         return;
       }
-      setDraft((current) => current.filter((h) => h.id !== habit.id));
+      setDraft((current) =>
+        hadRecords
+          ? current.map((h) => (h.id === habit.id ? { ...h, enabled: false } : h))
+          : current.filter((h) => h.id !== habit.id),
+      );
       setConfirmDeleteId(null);
       setFeedback(result.message);
     } finally {
@@ -131,7 +136,7 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
                     {confirming ? (
                       <div className="flex items-center gap-1.5">
                         <span className="text-[11px] text-[#e5968e]">
-                          {hasRecords ? "Excluir (mantém dias antigos)?" : "Excluir?"}
+                          {hasRecords ? "Desativar (preserva histórico)?" : "Excluir?"}
                         </span>
                         <button
                           type="button"
@@ -139,7 +144,7 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
                           onClick={() => void handleConfirmDelete(habit)}
                           className="rounded-full bg-[#e5968e]/20 px-2.5 py-1 text-xs font-medium text-[#f2b3ac] transition hover:bg-[#e5968e]/30 disabled:opacity-50"
                         >
-                          {isDeleting ? "Excluindo…" : "Confirmar"}
+                          {isDeleting ? "Processando…" : hasRecords ? "Desativar" : "Confirmar"}
                         </button>
                         <button
                           type="button"

@@ -309,10 +309,7 @@ function DashboardShell({ today: serverToday }: { today: string }) {
                               <p>Gerencie o que você acompanha e veja a evolução detalhada de cada área.</p>
                             </div>
                           </header>
-                          <HabitManager
-                            key={preferences.habits.map((h) => `${h.id}:${h.enabled}`).join("|")}
-                            preferences={preferences}
-                          />
+                          <HabitManager preferences={preferences} />
                           {activeHabits(preferences).map((h) => (
                             <HabitSection key={h.id} k={h.id} stats={all.habits[h.id]} data={all} />
                           ))}

@@ -84,7 +84,7 @@ service cloud.firestore {
         && isOptNum(data.eng)
         && isOptNum(data.pages)
         && data.minutes is number && data.minutes >= 0 && data.minutes <= 10000000
-        && (data.score == null || (data.score is number && data.score >= 0 && data.score <= 100))
+        && (data.score == null || (data.score is number && data.score >= 0 && data.score <= 10))
         && data.studied is bool
         && data.study is string && data.study.size() <= 20000
         && data.learned is string && data.learned.size() <= 20000

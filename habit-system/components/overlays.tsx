@@ -507,6 +507,13 @@ export function DayFields({ defaultDate, max, min }: { defaultDate: string; max:
       </label>
       <HabitFields />
       <label className="block space-y-1.5">
+        <span className="flex items-center gap-1.5 text-sm text-muted">
+          <span className="h-2 w-2 rounded-full bg-accent" />
+          Nota do dia <span className="text-xs">(0 a 10, opcional)</span>
+        </span>
+        <input type="number" name="score" min="0" max="10" step="0.5" placeholder="8" className={input} />
+      </label>
+      <label className="block space-y-1.5">
         <span className="text-sm text-muted">O que aprendi</span>
         <textarea name="learned" rows={5} className={input} />
       </label>

@@ -5,17 +5,17 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { MONTH_SHORT, brDate } from "@/lib/format";
 import {
   createCloudGoal,
-  createCloudGoalUpdate,
   deleteCloudGoal,
   loadGoals,
+  recordCloudGoalProgressAtomic,
   updateCloudGoal,
 } from "@/lib/firestore-store";
+import { computeGoalProgressUpdate } from "@/lib/integrity";
 import {
   PERIOD_LABEL,
   PERIOD_OPTIONS,
   STATUS_META,
   categoryColor,
-  clampProgress,
   collectCategories,
   countAllDescendants,
   formatGoalValue,
@@ -26,7 +26,7 @@ import {
   type DisplayGoalStatus,
   type Goal,
   type GoalPeriod,
-  type GoalStatus,
+  type GoalUpdate,
   type ResolvedGoal,
 } from "@/lib/goals";
 import { BarChart } from "./charts";
@@ -194,51 +194,68 @@ export function GoalsTab({ today }: { today: string }) {
     setGoals((prev) => prev.map((g) => (g.id === next.id ? next : g)));
   }
 
+  function handleGoalUpdatedLocally(next: Goal) {
+    setGoals((prev) => prev.map((g) => (g.id === next.id ? next : g)));
+  }
+
   async function handleDeleteGoal(goal: Goal) {
     if (!uid) return;
     setError(null);
-    const children = goals.filter((g) => g.parentGoalId === goal.id);
-    for (const child of children) {
-      const unlinked: Goal = { ...child, parentGoalId: null };
-      await updateCloudGoal(uid, unlinked);
+    try {
+      const summary = await deleteCloudGoal(uid, goal.id);
+      setGoals((prev) =>
+        prev
+          .filter((g) => g.id !== goal.id)
+          .map((g) => (g.parentGoalId === goal.id ? { ...g, parentGoalId: null } : g)),
+      );
+      setConfirmDeleteId(null);
+      const extras: string[] = [];
+      if (summary.deletedTasks > 0) extras.push(`${summary.deletedTasks} tarefa(s)`);
+      if (summary.deletedUpdates > 0) extras.push(`${summary.deletedUpdates} registro(s)`);
+      if (summary.unlinkedChildren > 0) extras.push(`${summary.unlinkedChildren} submeta(s) desvinculada(s)`);
+      showToast(extras.length ? `Meta excluída (${extras.join(", ")}).` : "Meta excluída.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erro ao excluir meta.";
+      setError(message);
+      // Sync local state with persisted state in case a multi-batch delete partially committed.
+      try {
+        setGoals(await loadGoals(uid));
+      } catch {
+        // Keep the primary deletion error visible.
+      }
+      throw err;
     }
-    await deleteCloudGoal(uid, goal.id);
-    setGoals((prev) =>
-      prev
-        .filter((g) => g.id !== goal.id)
-        .map((g) => (g.parentGoalId === goal.id ? { ...g, parentGoalId: null } : g)),
-    );
-    setConfirmDeleteId(null);
-    showToast("Meta excluída.");
   }
 
   async function handleQuickProgress(goal: Goal, value: number) {
     if (!uid) return;
     setError(null);
     const isQuant = goal.trackingType === "quantitative";
-    let nextProg = clampProgress(value);
-    let nextVal = goal.currentValue;
-    if (isQuant) {
-      nextVal = Math.max(0, value);
-      const start = goal.startValue ?? 0;
-      const target = goal.targetValue ?? 0;
-      nextProg = target > start ? clampProgress(((nextVal - start) / (target - start)) * 100) : 0;
+    try {
+      const { nextProgress, nextValue, nextStatus } = computeGoalProgressUpdate(goal, value, isQuant);
+      const updated: Goal = {
+        ...goal,
+        progress: nextProgress,
+        currentValue: isQuant ? nextValue : goal.currentValue,
+        status: nextStatus,
+      };
+      const snapshot: GoalUpdate = {
+        id: makeSafeId("upd"),
+        goalId: goal.id,
+        date: today,
+        progress: nextProgress,
+        value: isQuant ? nextValue : null,
+        note: "Atualização rápida",
+      };
+      await recordCloudGoalProgressAtomic(uid, updated, snapshot);
+      setGoals((prev) => prev.map((g) => (g.id === goal.id ? updated : g)));
+      setQuickEditId(null);
+      showToast("Progresso atualizado.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erro ao atualizar progresso.";
+      setError(message);
+      throw err;
     }
-    const nextStatus: GoalStatus =
-      nextProg >= 100 ? "completed" : nextProg > 0 && goal.status === "not_started" ? "in_progress" : goal.status;
-    const updated: Goal = { ...goal, progress: nextProg, currentValue: nextVal, status: nextStatus };
-    await updateCloudGoal(uid, updated);
-    await createCloudGoalUpdate(uid, {
-      id: makeSafeId("upd"),
-      goalId: goal.id,
-      date: today,
-      progress: nextProg,
-      value: isQuant ? nextVal : null,
-      note: "Atualização rápida",
-    });
-    setGoals((prev) => prev.map((g) => (g.id === goal.id ? updated : g)));
-    setQuickEditId(null);
-    showToast("Progresso atualizado.");
   }
 
   function openNewRoot() {
@@ -575,7 +592,7 @@ export function GoalsTab({ today }: { today: string }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteGoal(goal)}
+                          onClick={() => void handleDeleteGoal(goal).catch(() => {})}
                           className="rounded-full bg-[#e5968e] px-3 py-1 text-[11px] font-semibold text-[#0d1b2a]"
                         >
                           Excluir
@@ -757,6 +774,7 @@ export function GoalsTab({ today }: { today: string }) {
         onDelete={handleDeleteGoal}
         onCreateChild={openCreateChild}
         onUpdateGoal={handleUpdateGoal}
+        onGoalUpdated={handleGoalUpdatedLocally}
       />
     </div>
   );
@@ -776,14 +794,25 @@ function QuickProgressBar({
   const isQuant = goal.trackingType === "quantitative";
   const [val, setVal] = useState(String(isQuant ? (resolved.currentValue ?? 0) : Math.round(resolved.progress)));
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function handle(e: FormEvent) {
     e.preventDefault();
     const num = Number(val.replace(",", "."));
-    if (!Number.isFinite(num) || num < 0) return;
+    if (!Number.isFinite(num) || num < 0) {
+      setFormError("Informe um valor numérico válido.");
+      return;
+    }
+    if (!isQuant && num > 100) {
+      setFormError("Informe um percentual entre 0 e 100.");
+      return;
+    }
+    setFormError(null);
     setSaving(true);
     try {
       await onSubmit(num);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Erro ao salvar progresso.");
     } finally {
       setSaving(false);
     }
@@ -818,6 +847,7 @@ function QuickProgressBar({
           {saving ? "…" : "Salvar"}
         </button>
       </div>
+      {formError && <p className="w-full text-[11px] text-[#e5968e]">{formError}</p>}
     </form>
   );
 }

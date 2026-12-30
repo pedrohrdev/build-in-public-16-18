@@ -89,7 +89,7 @@
         },
         "score": {
           "type": "number",
-          "description": "Optional legacy day score (0-10) or null."
+          "description": "Optional day score (0-10) or null."
         },
         "studied": {
           "type": "boolean",
