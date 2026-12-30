@@ -12,9 +12,10 @@ import { OverlayProvider } from "./overlays";
 import { Fab, HabitSection } from "./sections";
 import { HabitManager } from "./habit-manager";
 import { SettingsPage } from "./settings-page";
-import { MonthTab, TodayTab, YearTab } from "./tabs";
+import { MonthTab, YearTab } from "./tabs";
 import { localToday } from "@/lib/format";
 import { EASE, ScrollProgress } from "./ui";
+import { HomeDashboard } from "./home-dashboard";
 
 const TABS = [
   { id: "hoje", label: "Hoje" },
@@ -164,7 +165,7 @@ function DashboardShell({ today: serverToday }: { today: string }) {
     <OverlayProvider days={all.days} today={today}>
       <ScrollProgress />
       <div className="app-shell">
-      <AppNavigation tab={tab} onCustomize={() => setEditing(true)} onSignOut={signOut} onNavigate={() => setEditing(false)} settingsActive={editing || !configured} />
+      {(tab !== "hoje" || editing || !configured) && <AppNavigation tab={tab} onCustomize={() => setEditing(true)} onSignOut={signOut} onNavigate={() => setEditing(false)} settingsActive={editing || !configured} />}
       <main className="app-main">
       {(editing || !configured) ? (
         <SettingsPage initial={preferences} firstRun={!configured} onClose={() => setEditing(false)} />
@@ -177,7 +178,7 @@ function DashboardShell({ today: serverToday }: { today: string }) {
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.3, ease: EASE }}
         >
-          {tab === "hoje" && <TodayTab all={all} />}
+          {tab === "hoje" && <HomeDashboard data={all} onCustomize={() => setEditing(true)} onSignOut={signOut} />}
           {tab === "mes" && <MonthTab all={all} days={all.days} extras={extras} summaries={summaries} />}
           {tab === "ano" && <YearTab days={all.days} extras={extras} today={today} />}
           {tab === "habitos" && (
