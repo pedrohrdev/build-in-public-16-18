@@ -26,7 +26,7 @@ export type DayLite = {
   groupedWith: string[];
 };
 
-// Resumo mensal escrito à mão (arquivo month-summary-MM-AAAA.md)
+// Resumo mensal consolidado (totais do mês)
 export type SummaryLite = {
   custom?: Record<string, number>;
   key: string;

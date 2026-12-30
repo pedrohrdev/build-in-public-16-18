@@ -5,6 +5,7 @@ import { CloudDataProvider, useCloud } from "./firebase-provider";
 import { PreferencesContext } from "./preferences-context";
 import { activeHabits } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildDashboard, computeExtras } from "@/lib/dashboard";
 import { CommitsSection, GithubProvider } from "./commits";
@@ -89,9 +90,12 @@ function AppNavigation({
     <>
       <aside className="evoluo-sidebar" aria-label="Navegação do Evoluo">
         <a href="#hoje" onClick={onNavigate} className="evoluo-brand" aria-label="Evoluo, início">
-          <img
+          <Image
             src="/assets/aistudio/Logo_moderno_de_crescimento_ascendente_46baf991.png"
             alt="Logo do Evoluo"
+            width={38}
+            height={38}
+            priority
           />
           <b>evoluo.</b>
         </a>
@@ -250,9 +254,11 @@ function DashboardShell({ today: serverToday }: { today: string }) {
                   className="evoluo-topbar-brand"
                   aria-label="Evoluo, início"
                 >
-                  <img
+                  <Image
                     src="/assets/aistudio/Logo_moderno_de_crescimento_ascendente_46baf991.png"
                     alt="Logo do Evoluo"
+                    width={32}
+                    height={32}
                   />
                   <b>evoluo.</b>
                 </a>

@@ -86,7 +86,7 @@ export function CommitsSection({ today, loggedDates }: { today: string; loggedDa
       )}
       {data && !data.error && !contrib && (
         <p className="mb-4 rounded-2xl border border-dashed border-border px-4 py-3 text-sm text-muted">
-          Sem token do GitHub: mostrando só commits de repositórios públicos. Abra pelo atalho “Hábitos 16→18” (ou rode{" "}
+          Sem token do GitHub: mostrando só commits de repositórios públicos. Configure <code className="font-mono text-xs">GITHUB_TOKEN</code> (ou rode{" "}
           <code className="font-mono text-xs">GITHUB_TOKEN=$(gh auth token) npm run dev</code>) para ver as contribuições iguais ao perfil, incluindo as privadas.
         </p>
       )}

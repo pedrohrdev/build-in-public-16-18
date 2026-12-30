@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import Image from "next/image";
 import { useState } from "react";
 import { useCloud } from "./firebase-provider";
 import { EASE } from "./ui";
@@ -32,10 +33,13 @@ export function CloudAuthScreen() {
         className="evoluo-card w-full max-w-md p-8 text-center"
       >
         <div className="mx-auto mb-6 flex w-fit items-center gap-3">
-          <img
+          <Image
             src="/assets/aistudio/Logo_moderno_de_crescimento_ascendente_46baf991.png"
             alt="Logo do Evoluo"
+            width={44}
+            height={44}
             className="h-11 w-11 rounded-[13px] object-cover shadow-md"
+            priority
           />
           <b className="text-2xl font-bold tracking-[-0.055em] text-[#f1f4f8]">evoluo.</b>
         </div>

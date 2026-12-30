@@ -51,7 +51,7 @@ type SearchItem = {
 
 const headers = (token: string | undefined) => ({
   Accept: "application/vnd.github+json",
-  "User-Agent": "habit-system",
+  "User-Agent": "evoluo",
   ...(token ? { Authorization: `Bearer ${token}` } : {}),
 });
 

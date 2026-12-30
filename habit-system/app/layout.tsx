@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "16 → 18 · Hábitos",
-  description: "Painel de hábitos a partir dos registros diários do build in public",
+  title: "Evoluo · Hábitos e Metas",
+  description: "Painel pessoal para acompanhar hábitos, metas e evolução diária",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
