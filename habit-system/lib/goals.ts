@@ -82,7 +82,7 @@ export const PERIOD_LABEL: Record<GoalPeriod, string> = {
   custom: "Personalizada",
 };
 
-export const SUGGESTED_CATEGORIES = [
+const SUGGESTED_CATEGORIES = [
   "Carreira",
   "Estudos",
   "Saúde",
@@ -132,7 +132,7 @@ export const STORED_STATUS_OPTIONS: { id: GoalStatus; label: string }[] = [
   { id: "paused", label: "Pausada" },
 ];
 
-export const CATEGORY_COLORS = ["#6aa9ef", "#54cf98", "#eb8a5d", "#e88fb3", "#91b9e6", "#d8b46e", "#a29be0"];
+const CATEGORY_COLORS = ["#6aa9ef", "#54cf98", "#eb8a5d", "#e88fb3", "#91b9e6", "#d8b46e", "#a29be0"];
 
 export function categoryColor(name: string, allCategories: string[]): string {
   const idx = allCategories.indexOf(name);
@@ -202,7 +202,7 @@ export function formatGoalValue(value: number | null | undefined, unit: string):
   return `${formatted} ${u}`;
 }
 
-export function isMinuteUnit(unit: string): boolean {
+function isMinuteUnit(unit: string): boolean {
   const norm = unit.trim().toLowerCase();
   return norm === "min" || norm === "mins" || norm === "minuto" || norm === "minutos";
 }
@@ -367,7 +367,7 @@ export function getDescendantIds(goalId: string, goals: Goal[]): Set<string> {
   return visited;
 }
 
-export function wouldCreateCycle(goalId: string | null, candidateParentId: string | null, goals: Goal[]): boolean {
+function wouldCreateCycle(goalId: string | null, candidateParentId: string | null, goals: Goal[]): boolean {
   if (!candidateParentId) return false;
   if (!goalId) return false;
   if (candidateParentId === goalId) return true;

@@ -10,8 +10,7 @@
     "build": "npm run build --workspace=habit-system",
     "start": "npm run start --workspace=habit-system",
     "lint": "npm run lint --workspace=habit-system",
-    "test": "npm test --workspace=habit-system",
-    "relatorio": "npm run relatorio --workspace=habit-system"
+    "test": "npm test --workspace=habit-system"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

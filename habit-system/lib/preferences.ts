@@ -12,7 +12,7 @@ export type HabitUnit =
   | "percent"
   | "rating";
 
-export type HabitUnitMeta = {
+type HabitUnitMeta = {
   id: HabitUnit;
   label: string;
   shortLabel: string;
@@ -206,7 +206,7 @@ export const HABIT_UNIT_META: Record<HabitUnit, HabitUnitMeta> = Object.fromEntr
   HABIT_UNIT_OPTIONS.map((opt) => [opt.id, opt]),
 ) as Record<HabitUnit, HabitUnitMeta>;
 
-export const isHabitUnit = (value: unknown): value is HabitUnit =>
+const isHabitUnit = (value: unknown): value is HabitUnit =>
   typeof value === "string" && value in HABIT_UNIT_META;
 
 export type Habit = { id: string; label: string; unit: HabitUnit; enabled: boolean };
@@ -275,7 +275,7 @@ export const habitAmount = (
   id: string,
 ) => (id === "programming" ? d.prog : id === "english" ? d.eng : id === "reading" ? d.pages : d.custom?.[id]) ?? 0;
 
-export const isBuiltinHabitId = (id: string) =>
+const isBuiltinHabitId = (id: string) =>
   id === "programming" || id === "english" || id === "reading";
 
 type HabitRecordEntry = {

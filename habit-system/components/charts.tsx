@@ -13,7 +13,7 @@ function niceMax(v: number, unit = 1): number {
   return 10 * exp;
 }
 
-export type Series = { key: string; label: string; color: string; values: number[] };
+type Series = { key: string; label: string; color: string; values: number[] };
 
 /* ---------------------------------------------------------------- barras */
 

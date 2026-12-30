@@ -36,7 +36,7 @@ export function CountUp({
 }
 
 // Sobe e aparece quando entra na tela
-export function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
+function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
   return (
     <motion.div
       className={className}

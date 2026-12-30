@@ -12,7 +12,7 @@ import { Card, CountUp, EASE, Section } from "./ui";
 
 type State = { status: "loading" } | { status: "done"; data: GithubData };
 const GithubCtx = createContext<State>({ status: "loading" });
-export const useGithub = () => useContext(GithubCtx);
+const useGithub = () => useContext(GithubCtx);
 
 export function GithubProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const [state, setState] = useState<State>({ status: "loading" });
@@ -266,7 +266,7 @@ function ContributionsCard({ c }: { c: Contributions }) {
   );
 }
 
-export function CommitList({ commits, showDate = false }: { commits: Commit[]; showDate?: boolean }) {
+function CommitList({ commits, showDate = false }: { commits: Commit[]; showDate?: boolean }) {
   return (
     <ul className="divide-y divide-border">
       {commits.map((c) => (

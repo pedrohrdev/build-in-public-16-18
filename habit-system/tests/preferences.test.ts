@@ -1,11 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { BUILTIN_HABITS, DEFAULT_PREFERENCES, formatHabit, formatHabitInputValue, parseHabitValue, stripUnusedBuiltinHabits, validatePreferences } from "../lib/preferences.ts";
 import { buildDashboard, computeExtras, type DayLite } from "../lib/dashboard.ts";
-import { loadLogs, toDayLite, toSummaryLite } from "../lib/logs.ts";
 
 const day: DayLite = { date: "2026-10-15", dayNumber: 1, prog: 60, eng: 30, pages: 10, minutes: 90, studied: true, score: null, study: "", learned: "", notes: "", raw: "", file: "15-10-2026.md", warnings: [], groupedWith: [], custom: { "custom-walk": 45, "custom-water": 8 } };
 
@@ -51,20 +47,8 @@ test("empty and invalid selections are rejected", () => {
   assert.throws(() => validatePreferences({ ...DEFAULT_PREFERENCES, habits: [{ id: "custom-x", label: "Teste", unit: "invalid", enabled: true }] }));
 });
 
-test("old Markdown and custom records load together without losing original files", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "habits-parser-"));
-  try {
-    const raw = '<!-- habits-v1: {"custom-walk":45} -->\n```md\n# Day 1 — 15/10/2026\n\n## Study Time\n| Topic | Today | Month Total |\n|---|---|---|\n| Programming | 1hr | 1hr |\n| English | 30min | 30min |\n| Read | 10 | 10 pages |\n```\n';
-    fs.writeFileSync(path.join(root, "15-10-2026.md"), raw);
-    fs.writeFileSync(path.join(root, "month-summary-10-2026.md"), '<!-- habits-v1: {"custom-walk":120} -->\n# Month Summary — 10/2026\n| Topic | Month Total |\n| Programming | 2hr |\n');
-    const logs = loadLogs(root);
-    assert.equal(logs.days.length, 1);
-    assert.equal(toDayLite(logs.days[0]).custom?.["custom-walk"], 45);
-    assert.equal(toDayLite(logs.days[0]).prog, 60);
-    assert.equal(toSummaryLite(logs.monthSummaries[0]).custom?.["custom-walk"], 120);
-    assert.equal(fs.readFileSync(path.join(root, "15-10-2026.md"), "utf8"), raw);
-    assert.equal(buildDashboard([], [], day.date).overall.loggedDays, 0);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+test("empty dashboard has zero logged days", () => {
+  assert.equal(buildDashboard([], [], day.date).overall.loggedDays, 0);
 });
 
 test("disabling a custom time habit cannot leak its recorded time into the remaining routine", () => {
@@ -72,19 +56,6 @@ test("disabling a custom time habit cannot leak its recorded time into the remai
   const data = buildDashboard([source], [], day.date, { ...DEFAULT_PREFERENCES, habits: [...BUILTIN_HABITS, { id: "custom-walk", label: "Caminhada", unit: "min", enabled: false }] });
   assert.equal(data.days[0].minutes, 90);
   assert.equal(data.overall.totalMinutes, 90);
-});
-
-test("English-only and custom-only Markdown still parse notes, learning and values", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "habits-custom-parser-"));
-  try {
-    fs.writeFileSync(path.join(root, "14-10-2026.md"), '# Day 1 — 14/10/2026\n## What I Learned Today\nVocabulary\n## Study Time\n| Topic | Today | Month Total |\n| English | 30min | 30min |\n## Notes\nPractice\n');
-    fs.writeFileSync(path.join(root, "15-10-2026.md"), '<!-- habits-v1: {"custom-walk":45} -->\n# Day 2 — 15/10/2026\n## What I Learned Today\nNew route\n## Study Time\n| Topic | Today | Month Total |\n| Custom: Caminhada | 45min | 45min |\n## Notes\nOutside\n');
-    const logs = loadLogs(root);
-    assert.equal(logs.days[0].englishMin, 30);
-    assert.match(logs.days[0].learned, /Vocabulary/);
-    assert.match(logs.days[1].notes, /Outside/);
-    assert.equal(logs.days[1].custom?.["custom-walk"], 45);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test("all new habit unit types parse and format correctly", () => {

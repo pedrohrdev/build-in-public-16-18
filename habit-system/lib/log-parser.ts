@@ -23,7 +23,7 @@ export function parseDuration(input: string | null | undefined): number | null {
   return found ? Math.round(total) : null;
 }
 
-export function mdDuration(min: number | null): string {
+function mdDuration(min: number | null): string {
   if (!min) return "";
   const h = Math.floor(min / 60);
   const m = min % 60;

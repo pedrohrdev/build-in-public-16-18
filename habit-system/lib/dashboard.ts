@@ -64,7 +64,7 @@ export type HabitStats = {
   cumulative: { date: string; value: number }[];
 };
 
-export type MonthCard = {
+type MonthCard = {
   key: string;
   label: string;
   values: Record<string, number>;
@@ -81,7 +81,7 @@ export type MonthCard = {
   bestDay: { date: string; minutes: number } | null;
 };
 
-export type Achievement = {
+type Achievement = {
   id: string;
   icon: string;
   title: string;

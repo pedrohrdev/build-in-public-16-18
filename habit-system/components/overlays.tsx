@@ -519,7 +519,7 @@ export function DayFields({ defaultDate, max, min }: { defaultDate: string; max:
 }
 
 // Explosão de partículas ao salvar
-export function Burst() {
+function Burst() {
   const colors = ["var(--prog)", "var(--eng)", "var(--read)", "var(--accent)"];
   return (
     <div className="pointer-events-none absolute top-1/2 left-1/2">

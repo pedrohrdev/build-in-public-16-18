@@ -2,7 +2,7 @@
 import type { Commit } from "./github.ts";
 import { addDays, addMonths, monthLabel } from "./format.ts";
 
-export type CommitDay = { date: string; count: number };
+type CommitDay = { date: string; count: number };
 
 export function buildCommits(commits: Commit[], today: string) {
   const perDay = new Map<string, number>();

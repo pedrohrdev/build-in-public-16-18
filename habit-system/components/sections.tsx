@@ -12,7 +12,7 @@ import { AreaChart, BarChart, Heatmap } from "./charts";
 import { useOverlays } from "./overlays";
 import { Card, CountUp, EASE, Legend, Section } from "./ui";
 
-export const tickHours = (v: number) => `${Math.round(v / 60)}h`;
+const tickHours = (v: number) => `${Math.round(v / 60)}h`;
 
 /* ------------------------------------------------------- todos os dias */
 

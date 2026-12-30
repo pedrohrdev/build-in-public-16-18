@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const GITHUB_USER = process.env.GITHUB_USER ?? "pedrohrdev";
+const GITHUB_USER = process.env.GITHUB_USER ?? "pedrohrdev";
 const TTL = 30 * 60 * 1000; // 30 min
 const CACHE_FILE = path.join(process.cwd(), "data", "github-cache.json");
 
