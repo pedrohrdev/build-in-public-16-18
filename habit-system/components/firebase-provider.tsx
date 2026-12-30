@@ -12,7 +12,7 @@ import {
   updateCloudDay,
 } from "@/lib/firestore-store";
 import { formatDayMarkdown, formatSummaryMarkdown, parseDuration } from "@/lib/log-parser";
-import { activeHabits, DEFAULT_PREFERENCES, fieldName, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
+import { activeHabits, DEFAULT_PREFERENCES, fieldName, hasHabitRecords, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
 import { formatDuration, localToday } from "@/lib/format";
 import type { DayLite, Report, SummaryLite } from "@/lib/dashboard";
 import type { NewDayState } from "@/app/actions";
@@ -173,8 +173,9 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
         const next = validatePreferences(incomingPrefs);
         for (const old of preferences.habits) {
           const updated = next.habits.find((h) => h.id === old.id);
-          if (!updated) next.habits.push({ ...old, enabled: false });
-          else if (updated.unit !== old.unit) {
+          if (!updated && hasHabitRecords(old.id, days, summaries)) {
+            next.habits.push({ ...old, enabled: false });
+          } else if (updated && updated.unit !== old.unit) {
             throw new Error("A unidade de um hábito existente não pode ser alterada. Crie outro hábito.");
           }
         }
@@ -187,7 +188,7 @@ export function CloudDataProvider({ children }: { children: ReactNode }) {
         return { ok: false, message: error instanceof Error ? error.message : "Não foi possível salvar." };
       }
     },
-    [user, preferences, hasPrefsDoc],
+    [user, preferences, hasPrefsDoc, days, summaries],
   );
 
   const createDay = useCallback(

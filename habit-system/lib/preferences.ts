@@ -275,6 +275,38 @@ export const habitAmount = (
   id: string,
 ) => (id === "programming" ? d.prog : id === "english" ? d.eng : id === "reading" ? d.pages : d.custom?.[id]) ?? 0;
 
+export const isBuiltinHabitId = (id: string) =>
+  id === "programming" || id === "english" || id === "reading";
+
+type HabitRecordEntry = {
+  prog: number | null;
+  eng: number | null;
+  pages: number | null;
+  custom?: Record<string, number>;
+};
+
+export function hasHabitRecords(
+  id: string,
+  days: HabitRecordEntry[],
+  summaries: HabitRecordEntry[],
+): boolean {
+  const hasEntry = (entry: HabitRecordEntry) => {
+    if (id === "programming") return entry.prog != null && entry.prog > 0;
+    if (id === "english") return entry.eng != null && entry.eng > 0;
+    if (id === "reading") return entry.pages != null && entry.pages > 0;
+    return entry.custom != null && Object.prototype.hasOwnProperty.call(entry.custom, id);
+  };
+  return days.some(hasEntry) || summaries.some(hasEntry);
+}
+
+export function stripUnusedBuiltinHabits(
+  habits: Habit[],
+  days: HabitRecordEntry[],
+  summaries: HabitRecordEntry[],
+): Habit[] {
+  return habits.filter((h) => !isBuiltinHabitId(h.id) || h.enabled || hasHabitRecords(h.id, days, summaries));
+}
+
 export function parseHabitValue(
   rawInput: string,
   habit: Pick<Habit, "label" | "unit">,

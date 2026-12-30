@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { handleFirestoreError, OperationType } from "./firestore-errors";
-import { DEFAULT_PREFERENCES, validatePreferences, type Preferences } from "./preferences";
+import { DEFAULT_PREFERENCES, stripUnusedBuiltinHabits, validatePreferences, type Preferences } from "./preferences";
 import type { DayLite, Report, SummaryLite } from "./dashboard";
 import type { Goal, GoalPeriod, GoalStatus, GoalTask, GoalTrackingType, GoalUpdate } from "./goals";
 import { GOAL_BOUNDS, clampProgress } from "./goals";
@@ -176,6 +176,17 @@ export async function loadUserData(uid: string): Promise<{
       .sort((a, b) => a.key.localeCompare(b.key));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, summariesPath);
+  }
+
+  const cleanedHabits = stripUnusedBuiltinHabits(preferences.habits, days, summaries);
+  if (cleanedHabits.length !== preferences.habits.length) {
+    preferences = { ...preferences, habits: cleanedHabits };
+    if (hasPrefsDoc && preferences.habits.some((h) => h.enabled)) {
+      void saveUserPreferences(uid, preferences, configured, true).catch(() => {});
+    }
+  }
+  if (!preferences.habits.some((h) => h.enabled)) {
+    configured = false;
   }
 
   return { preferences, configured, hasPrefsDoc, days, summaries };

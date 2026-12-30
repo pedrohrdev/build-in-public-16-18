@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { HABIT_UNIT_META, HABIT_UNIT_OPTIONS, type Habit, type Preferences } from "@/lib/preferences";
+import { HABIT_UNIT_META, HABIT_UNIT_OPTIONS, hasHabitRecords, type Habit, type Preferences } from "@/lib/preferences";
 import { useCloud } from "./firebase-provider";
 import { input } from "./overlays";
 
 export function HabitManager({ preferences }: { preferences: Preferences }) {
-  const { savePreferences } = useCloud();
+  const { savePreferences, days, summaries } = useCloud();
   const [draft, setDraft] = useState(preferences.habits);
   const [label, setLabel] = useState("");
   const [unit, setUnit] = useState<Habit["unit"]>("min");
@@ -16,6 +16,12 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
 
   function updateHabit(id: string, update: Partial<Habit>) {
     setDraft((current) => current.map((habit) => habit.id === id ? { ...habit, ...update } : habit));
+    setSaved(false);
+    setError("");
+  }
+
+  function removeHabit(id: string) {
+    setDraft((current) => current.filter((habit) => habit.id !== id));
     setSaved(false);
     setError("");
   }
@@ -65,23 +71,37 @@ export function HabitManager({ preferences }: { preferences: Preferences }) {
           </p>
         ) : (
           <ul className="divide-y divide-border border-y border-border">
-            {draft.map((habit) => (
-              <li key={habit.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${habit.enabled ? "bg-accent" : "bg-faint/50"}`} />
-                  {habit.id.startsWith("custom-") ? (
-                    <input aria-label={`Nome do hábito ${habit.label}`} className={`${input} min-w-0 flex-1`} value={habit.label} maxLength={40} onChange={(event) => updateHabit(habit.id, { label: event.target.value })} />
-                  ) : (
-                    <span className={`min-w-0 flex-1 text-sm ${habit.enabled ? "text-foreground" : "text-muted"}`}>{habit.label}</span>
-                  )}
-                  <span className="hidden shrink-0 text-xs text-muted sm:inline">{HABIT_UNIT_META[habit.unit].shortLabel}</span>
-                </div>
-                <label className="flex cursor-pointer items-center justify-between gap-3 pl-5 text-xs text-muted sm:justify-end sm:pl-0">
-                  <span>{habit.enabled ? "Ativo" : "Desativado"}</span>
-                  <input type="checkbox" aria-label={`${habit.enabled ? "Desativar" : "Ativar"} ${habit.label}`} className="h-4 w-4 accent-[var(--accent)]" checked={habit.enabled} onChange={(event) => updateHabit(habit.id, { enabled: event.target.checked })} />
-                </label>
-              </li>
-            ))}
+            {draft.map((habit) => {
+              const hasRecords = hasHabitRecords(habit.id, days, summaries);
+              return (
+                <li key={habit.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${habit.enabled ? "bg-accent" : "bg-faint/50"}`} />
+                    {habit.id.startsWith("custom-") ? (
+                      <input aria-label={`Nome do hábito ${habit.label}`} className={`${input} min-w-0 flex-1`} value={habit.label} maxLength={40} onChange={(event) => updateHabit(habit.id, { label: event.target.value })} />
+                    ) : (
+                      <span className={`min-w-0 flex-1 text-sm ${habit.enabled ? "text-foreground" : "text-muted"}`}>{habit.label}</span>
+                    )}
+                    <span className="hidden shrink-0 text-xs text-muted sm:inline">{HABIT_UNIT_META[habit.unit].shortLabel}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 pl-5 sm:justify-end sm:pl-0">
+                    {!hasRecords && (
+                      <button
+                        type="button"
+                        onClick={() => removeHabit(habit.id)}
+                        className="rounded-full px-2.5 py-1 text-xs text-[#e5968e] transition hover:bg-[#e5968e]/10"
+                      >
+                        Remover
+                      </button>
+                    )}
+                    <label className="flex cursor-pointer items-center gap-2.5 text-xs text-muted">
+                      <span>{habit.enabled ? "Ativo" : "Desativado"}</span>
+                      <input type="checkbox" aria-label={`${habit.enabled ? "Desativar" : "Ativar"} ${habit.label}`} className="h-4 w-4 accent-[var(--accent)]" checked={habit.enabled} onChange={(event) => updateHabit(habit.id, { enabled: event.target.checked })} />
+                    </label>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
 

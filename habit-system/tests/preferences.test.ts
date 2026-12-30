@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BUILTIN_HABITS, DEFAULT_PREFERENCES, formatHabit, formatHabitInputValue, parseHabitValue, validatePreferences } from "../lib/preferences.ts";
+import { BUILTIN_HABITS, DEFAULT_PREFERENCES, formatHabit, formatHabitInputValue, parseHabitValue, stripUnusedBuiltinHabits, validatePreferences } from "../lib/preferences.ts";
 import { buildDashboard, computeExtras, type DayLite } from "../lib/dashboard.ts";
 import { loadLogs, toDayLite, toSummaryLite } from "../lib/logs.ts";
 
@@ -108,4 +108,29 @@ test("all new habit unit types parse and format correctly", () => {
   assert.equal(formatHabitInputValue(2.5, "liters"), "2,5");
   assert.equal(formatHabitInputValue(1, "boolean"), "1");
 });
+
+test("unused disabled default habits are stripped while used or enabled ones stay", () => {
+  const habits = [
+    { id: "programming", label: "Programação", unit: "min" as const, enabled: false },
+    { id: "english", label: "Inglês", unit: "min" as const, enabled: false },
+    { id: "reading", label: "Leitura", unit: "pages" as const, enabled: false },
+    { id: "custom-water", label: "Água", unit: "liters" as const, enabled: true },
+  ];
+  const emptyDays = [{ prog: null, eng: null, pages: null, custom: { "custom-water": 2 } }];
+  assert.deepEqual(
+    stripUnusedBuiltinHabits(habits, emptyDays, []).map((h) => h.id),
+    ["custom-water"],
+  );
+  const withReading = [{ prog: null, eng: null, pages: 12, custom: { "custom-water": 2 } }];
+  assert.deepEqual(
+    stripUnusedBuiltinHabits(habits, withReading, []).map((h) => h.id),
+    ["reading", "custom-water"],
+  );
+  const withProgEnabled = habits.map((h) => (h.id === "programming" ? { ...h, enabled: true } : h));
+  assert.deepEqual(
+    stripUnusedBuiltinHabits(withProgEnabled, emptyDays, []).map((h) => h.id),
+    ["programming", "custom-water"],
+  );
+});
+
 

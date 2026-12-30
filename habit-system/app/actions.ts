@@ -3,9 +3,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
-import { formatDuration, loadLogs, monthDir, parseDuration } from "@/lib/logs";
+import { formatDuration, loadLogs, monthDir, parseDuration, toDayLite, toSummaryLite } from "@/lib/logs";
 import { readPreferences, writePreferences } from "@/lib/preferences-store";
-import { activeHabits, fieldName, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
+import { activeHabits, fieldName, hasHabitRecords, parseHabitValue, validatePreferences, type Preferences } from "@/lib/preferences";
 import { localToday } from "@/lib/stats";
 
 export type NewDayState = { ok: boolean; message: string; file?: string } | null;
@@ -189,11 +189,14 @@ export async function savePreferences(_prev: NewDayState, formData: FormData): P
   try {
     const next = validatePreferences(JSON.parse(String(formData.get("preferences") ?? "")));
     const current = readPreferences().preferences;
-    // Never discard IDs or change units once they may have recorded values.
+    const logs = loadLogs();
+    const daysLite = logs.days.map(toDayLite);
+    const summariesLite = logs.monthSummaries.map(toSummaryLite);
+    // Never discard IDs with recorded values or change units once they may have recorded values.
     for (const old of current.habits) {
       const updated = next.habits.find(h => h.id === old.id);
-      if (!updated) next.habits.push({ ...old, enabled: false });
-      else if (updated.unit !== old.unit) throw new Error("A unidade de um hábito existente não pode ser alterada. Crie outro hábito.");
+      if (!updated && hasHabitRecords(old.id, daysLite, summariesLite)) next.habits.push({ ...old, enabled: false });
+      else if (updated && updated.unit !== old.unit) throw new Error("A unidade de um hábito existente não pode ser alterada. Crie outro hábito.");
     }
     writePreferences(next);
     revalidatePath("/", "layout");
