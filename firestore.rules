@@ -49,41 +49,42 @@ service cloud.firestore {
     }
 
     // ----------------------------------------------------------- validators
-    function isValidHabit(h) {
+    function isValidHabit(h, allowedUnits, habitKeys, idPattern) {
       return h is map
-        && h.keys().hasAll(['id', 'label', 'unit', 'enabled'])
-        && h.keys().hasOnly(['id', 'label', 'unit', 'enabled'])
-        && h.id is string && h.id.size() >= 1 && h.id.size() <= 60
-        && h.id.matches('^(programming|english|reading|custom-[a-z0-9-]{1,50})$')
+        && h.size() == 4
+        && h.keys().hasAll(habitKeys)
+        && h.id is string && h.id.matches(idPattern)
         && h.label is string && h.label.size() >= 1 && h.label.size() <= 40
-        && h.unit in ['boolean', 'min', 'time', 'pages', 'count', 'liters', 'km', 'steps', 'calories', 'kg', 'currency', 'percent', 'rating']
+        && h.unit in allowedUnits
         && h.enabled is bool;
     }
 
-    function isValidHabitAt(list, idx) {
-      return list.size() <= idx || isValidHabit(list[idx]);
+    function isValidHabitsChunk(list, sz, offset, allowedUnits, habitKeys, idPattern) {
+      return (sz <= offset || isValidHabit(list[offset], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 1 || isValidHabit(list[offset + 1], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 2 || isValidHabit(list[offset + 2], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 3 || isValidHabit(list[offset + 3], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 4 || isValidHabit(list[offset + 4], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 5 || isValidHabit(list[offset + 5], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 6 || isValidHabit(list[offset + 6], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 7 || isValidHabit(list[offset + 7], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 8 || isValidHabit(list[offset + 8], allowedUnits, habitKeys, idPattern))
+        && (sz <= offset + 9 || isValidHabit(list[offset + 9], allowedUnits, habitKeys, idPattern));
     }
 
-    function isValidHabitsChunk(list, offset) {
-      return isValidHabitAt(list, offset)
-        && isValidHabitAt(list, offset + 1)
-        && isValidHabitAt(list, offset + 2)
-        && isValidHabitAt(list, offset + 3)
-        && isValidHabitAt(list, offset + 4)
-        && isValidHabitAt(list, offset + 5)
-        && isValidHabitAt(list, offset + 6)
-        && isValidHabitAt(list, offset + 7)
-        && isValidHabitAt(list, offset + 8)
-        && isValidHabitAt(list, offset + 9);
+    function isValidHabitsListChecked(list, sz) {
+      let allowedUnits = ['boolean', 'min', 'time', 'pages', 'count', 'liters', 'km', 'steps', 'calories', 'kg', 'currency', 'percent', 'rating'];
+      let habitKeys = ['id', 'label', 'unit', 'enabled'];
+      let idPattern = '^(programming|english|reading|custom-[a-z0-9-]{1,50})$';
+      return sz >= 1
+        && sz <= 30
+        && isValidHabitsChunk(list, sz, 0, allowedUnits, habitKeys, idPattern)
+        && (sz <= 10 || isValidHabitsChunk(list, sz, 10, allowedUnits, habitKeys, idPattern))
+        && (sz <= 20 || isValidHabitsChunk(list, sz, 20, allowedUnits, habitKeys, idPattern));
     }
 
     function isValidHabitsList(list) {
-      return list is list
-        && list.size() >= 1
-        && list.size() <= 30
-        && isValidHabitsChunk(list, 0)
-        && isValidHabitsChunk(list, 10)
-        && isValidHabitsChunk(list, 20);
+      return list is list && isValidHabitsListChecked(list, list.size());
     }
 
     function isValidPreferences(data, userId) {
