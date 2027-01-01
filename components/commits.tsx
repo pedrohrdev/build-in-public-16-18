@@ -86,7 +86,7 @@ export function CommitsSection({ today, loggedDates }: { today: string; loggedDa
       )}
       {data && !data.error && !contrib && (
         <p className="mb-4 rounded-2xl border border-dashed border-border px-4 py-3 text-sm text-muted">
-          Exibindo apenas commits de repositórios públicos. A integração com contribuições privadas não está configurada neste ambiente.
+          Exibindo apenas commits de repositórios públicos.
         </p>
       )}
       {contrib && <ContributionsCard c={contrib} />}

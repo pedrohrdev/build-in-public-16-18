@@ -139,13 +139,18 @@ function streaks(first: string | undefined, has: (iso: string) => boolean, today
 
 export function buildDashboard(sourceDays: DayLite[], extras: MonthExtra[], today: string, preferences: Preferences = DEFAULT_PREFERENCES) {
   const selected = activeHabits(preferences);
+  const byKey = new Map(selected.map((h) => [h.id, h]));
   const keys = selected.map(h => h.id);
   const timed = selected.filter(h => h.unit === "min");
+  const hasRecordedHabit = (d: DayLite, k: HabitKey) =>
+    byKey.get(k)?.unit === "time"
+      ? d.custom != null && Object.prototype.hasOwnProperty.call(d.custom, k)
+      : habitValue(d, k) > 0;
   const days = sourceDays.map(d => {
     const measured = timed.reduce((sum, h) => sum + habitValue(d, h.id), 0);
     const legacyTotal = !Object.keys(d.custom ?? {}).length && ["programming", "english", "reading"].every(k => keys.includes(k));
     const minutes = legacyTotal ? Math.max(measured, d.minutes) : measured;
-    return { ...d, minutes, studied: minutes > 0 || keys.some(k => habitValue(d, k) > 0) };
+    return { ...d, minutes, studied: minutes > 0 || keys.some(k => hasRecordedHabit(d, k)) };
   });
   const byDate = new Map(days.map((d) => [d.date, d]));
   const dates = days.map((d) => d.date);
@@ -171,7 +176,8 @@ export function buildDashboard(sourceDays: DayLite[], extras: MonthExtra[], toda
   };
 
   const habit = (k: HabitKey): HabitStats => {
-    const active = days.filter((d) => habitValue(d, k) > 0);
+    const isTimeOfDay = byKey.get(k)?.unit === "time";
+    const active = days.filter((d) => hasRecordedHabit(d, k));
     const daysTotal = active.reduce((a, d) => a + habitValue(d, k), 0);
     const extra = extras.reduce((a, e) => a + extraValue(e, k), 0);
     const best = active.reduce<{ date: string; value: number } | null>(
@@ -180,7 +186,7 @@ export function buildDashboard(sourceDays: DayLite[], extras: MonthExtra[], toda
     );
     const s = streaks(dates[0], (iso) => {
       const d = byDate.get(iso);
-      return !!d && habitValue(d, k) > 0;
+      return !!d && hasRecordedHabit(d, k);
     }, today);
     return {
       key: k,
@@ -191,13 +197,24 @@ export function buildDashboard(sourceDays: DayLite[], extras: MonthExtra[], toda
       best,
       currentStreak: s.current,
       bestStreak: s.best,
-      monthly: monthKeys.map((key) => ({
-        key,
-        label: monthLabel(key),
-        value:
-          days.filter((d) => d.date.startsWith(key)).reduce((a, d) => a + habitValue(d, k), 0) +
-          extras.filter((e) => e.key === key).reduce((a, e) => a + extraValue(e, k), 0),
-      })),
+      monthly: monthKeys.map((key) => {
+        const md = days.filter((d) => d.date.startsWith(key));
+        if (isTimeOfDay) {
+          const recorded = md.filter((d) => hasRecordedHabit(d, k));
+          return {
+            key,
+            label: monthLabel(key),
+            value: recorded.length ? Math.round(recorded.reduce((a, d) => a + habitValue(d, k), 0) / recorded.length) : 0,
+          };
+        }
+        return {
+          key,
+          label: monthLabel(key),
+          value:
+            md.reduce((a, d) => a + habitValue(d, k), 0) +
+            extras.filter((e) => e.key === key).reduce((a, e) => a + extraValue(e, k), 0),
+        };
+      }),
       cumulative: cumulativeOf(k),
     };
   };
@@ -238,7 +255,14 @@ export function buildDashboard(sourceDays: DayLite[], extras: MonthExtra[], toda
     const eng = list.reduce((a, d) => a + (d.eng ?? 0), 0);
     return {
       label,
-      values: Object.fromEntries(keys.map(k => [k, list.length ? Math.round((list.reduce((sum, d) => sum + habitValue(d, k), 0) / list.length) * 100) / 100 : 0])),
+      values: Object.fromEntries(keys.map(k => {
+        const isTimeOfDay = byKey.get(k)?.unit === "time";
+        if (isTimeOfDay) {
+          const recorded = list.filter((d) => hasRecordedHabit(d, k));
+          return [k, recorded.length ? Math.round(recorded.reduce((sum, d) => sum + habitValue(d, k), 0) / recorded.length) : 0];
+        }
+        return [k, list.length ? Math.round((list.reduce((sum, d) => sum + habitValue(d, k), 0) / list.length) * 100) / 100 : 0];
+      })),
       minutes: list.length ? Math.round(list.reduce((sum, d) => sum + d.minutes, 0) / list.length) : 0,
       count: list.length,
       prog: list.length ? Math.round(prog / list.length) : 0,

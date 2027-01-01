@@ -66,6 +66,10 @@ function dayHabitDefault(d: DayLite, id: string, unit: HabitUnit) {
     const raw = d.custom?.[id];
     return raw === 1 ? "1" : raw === 0 ? "0" : "";
   }
+  if (unit === "time") {
+    const raw = d.custom?.[id];
+    return typeof raw === "number" ? formatHabitInputValue(raw, unit) : "";
+  }
   return formatHabitInputValue(habitAmount(d, id), unit);
 }
 
@@ -73,6 +77,9 @@ function habitHasRecord(d: DayLite, id: string, unit: HabitUnit) {
   if (unit === "boolean") {
     const raw = d.custom?.[id];
     return raw === 0 || raw === 1;
+  }
+  if (unit === "time") {
+    return typeof d.custom?.[id] === "number";
   }
   return habitAmount(d, id) > 0;
 }
@@ -102,6 +109,16 @@ function HabitValueInput({
           Não
         </option>
       </select>
+    );
+  }
+  if (meta.inputKind === "time") {
+    return (
+      <input
+        type="time"
+        name={fieldName(id)}
+        defaultValue={defaultValue ?? ""}
+        className={`${input} [color-scheme:dark]`}
+      />
     );
   }
   return (

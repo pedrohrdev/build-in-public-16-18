@@ -68,7 +68,7 @@ export function AllDays({ data, from, to }: { data: Dashboard; from?: string; to
               ) : (
                 <>
                   <div className="font-semibold">Day {d.dayNumber ?? "?"}</div>
-                  {KEYS.filter(k => habitAmount(d, k) > 0).map(k => <div key={k}>{HABITS[k].label}: {HABITS[k].format(habitAmount(d, k))}</div>)}
+                  {KEYS.filter((k) => HABITS[k].unit === "time" ? typeof d.custom?.[k] === "number" : habitAmount(d, k) > 0).map(k => <div key={k}>{HABITS[k].label}: {HABITS[k].format(habitAmount(d, k))}</div>)}
                   {!d.studied && <div className="text-faint">sem estudo</div>}
                 </>
               )}
@@ -111,7 +111,7 @@ export function Overview({ data }: { data: Dashboard }) {
             {meta.aggregateMode === "sum" && (
               <Card className="lg:col-span-3"><div className="mb-4 font-medium">{label} acumulado</div><Legend items={legend} /><AreaChart dates={data.timeline} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: habits[k].cumulative.map(c => c.value) }))} format={format} tickFormat={format} unit={unit === "min" ? 60 : 1} fill={false} /></Card>
             )}
-            <Card className={meta.aggregateMode === "sum" ? "lg:col-span-2" : "lg:col-span-3"}><div className="mb-4 font-medium">{meta.aggregateMode === "avg" ? `${label} (soma mensal)` : `${label} por mês`}</div><Legend items={legend} /><BarChart labels={months.map(m => m.label)} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: months.map(m => m.values[k] ?? 0) }))} format={format} tickFormat={format} unit={unit === "min" ? 60 : 1} /></Card>
+            <Card className={meta.aggregateMode === "sum" ? "lg:col-span-2" : "lg:col-span-3"}><div className="mb-4 font-medium">{unit === "time" ? `${label} (média mensal)` : meta.aggregateMode === "avg" ? `${label} (soma mensal)` : `${label} por mês`}</div><Legend items={legend} /><BarChart labels={months.map(m => m.label)} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: months.map(m => m.values[k] ?? 0) }))} format={format} tickFormat={format} unit={unit === "min" ? 60 : 1} /></Card>
             <Card className="lg:col-span-3"><div className="mb-4 font-medium">{label}: média por dia da semana</div><BarChart labels={weekday.map(w => w.label)} series={keys.map(k => ({ key: k, label: HABITS[k].label, color: HABITS[k].color, values: weekday.map(w => w.values[k] ?? 0) }))} format={format} tickFormat={format} unit={unit === "min" ? 30 : 1} height={180} /></Card>
           </div>;
         })}
@@ -240,7 +240,7 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
             tip={(d, iso) => (
               <>
                 <div className="text-muted">{brDate(iso)}</div>
-                <div className="font-semibold">{d ? (cfg.of(d) ? f(cfg.of(d)) : "—") : "sem registro"}</div>
+                <div className="font-semibold">{d ? (cfg.unit === "time" ? (typeof d.custom?.[k] === "number" ? f(d.custom[k]) : "—") : (cfg.of(d) ? f(cfg.of(d)) : "—")) : "sem registro"}</div>
               </>
             )}
           />

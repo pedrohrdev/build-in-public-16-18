@@ -270,3 +270,26 @@ test("day score rejects out-of-range and non-numeric values without coercing", (
     assert.throws(() => parseDayScore(invalidStr));
   }
 });
+
+test("time-of-day habit preserves 0 (00:00), clears on null, and rejects out-of-range values", () => {
+  const sleepHabit: Habit = { id: "custom-sleep", label: "Hora de dormir", unit: "time", enabled: true };
+  const savedMidnight = applyCustomHabitValue({}, sleepHabit, 0);
+  assert.equal(savedMidnight[sleepHabit.id], 0);
+  assert.equal(Object.hasOwn(savedMidnight, sleepHabit.id), true);
+
+  const savedNight = applyCustomHabitValue(savedMidnight, sleepHabit, 1439);
+  assert.equal(savedNight[sleepHabit.id], 1439);
+
+  const cleared = applyCustomHabitValue(savedNight, sleepHabit, null);
+  assert.equal(Object.hasOwn(cleared, sleepHabit.id), false);
+
+  for (const invalid of [-1, 1440, 10.5, Number.NaN]) {
+    assert.throws(() => applyCustomHabitValue({}, sleepHabit, invalid));
+  }
+
+  assert.equal(
+    hasHabitRecords(sleepHabit.id, [{ prog: null, eng: null, pages: null, custom: savedMidnight }], []),
+    true,
+  );
+});
+

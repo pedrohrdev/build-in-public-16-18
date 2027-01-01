@@ -56,7 +56,7 @@ service cloud.firestore {
         && h.id is string && h.id.size() >= 1 && h.id.size() <= 60
         && h.id.matches('^(programming|english|reading|custom-[a-z0-9-]{1,50})$')
         && h.label is string && h.label.size() >= 1 && h.label.size() <= 40
-        && h.unit in ['boolean', 'min', 'pages', 'count', 'liters', 'km', 'steps', 'calories', 'kg', 'currency', 'percent', 'rating']
+        && h.unit in ['boolean', 'min', 'time', 'pages', 'count', 'liters', 'km', 'steps', 'calories', 'kg', 'currency', 'percent', 'rating']
         && h.enabled is bool;
     }
 

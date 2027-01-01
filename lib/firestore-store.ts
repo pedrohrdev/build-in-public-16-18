@@ -8,6 +8,7 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   startAfter,
@@ -22,7 +23,7 @@ import {
 import { db } from "./firebase";
 import { handleFirestoreError, OperationType } from "./firestore-errors";
 import { DEFAULT_PREFERENCES, stripUnusedBuiltinHabits, validatePreferences, type Preferences } from "./preferences";
-import { assertValidDayScore, planGoalDeletionBatches } from "./integrity";
+import { assertNoGoalCycle, assertValidDayScore, planGoalDeletionBatches } from "./integrity";
 import type { DayLite, Report, SummaryLite } from "./dashboard";
 import type { Goal, GoalPeriod, GoalStatus, GoalTask, GoalTrackingType, GoalUpdate } from "./goals";
 import { GOAL_BOUNDS, clampProgress } from "./goals";
@@ -408,11 +409,33 @@ export async function updateCloudGoal(uid: string, goal: Goal) {
   const ref = doc(db, path);
   const fields = sanitizeGoalFields(goal);
   try {
-    await updateDoc(ref, {
-      ...fields,
-      updatedAt: serverTimestamp(),
+    if (!fields.parentGoalId) {
+      await updateDoc(ref, {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    await runTransaction(db, async (tx) => {
+      await assertNoGoalCycle(goal.id, fields.parentGoalId, async (id) => {
+        const snap = await tx.get(doc(db, `users/${uid}/goals/${id}`));
+        if (!snap.exists()) return { exists: false, parentGoalId: null };
+        const data = snap.data() as Record<string, unknown>;
+        return {
+          exists: true,
+          parentGoalId: typeof data.parentGoalId === "string" && data.parentGoalId ? data.parentGoalId : null,
+        };
+      });
+      tx.update(ref, {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      });
     });
   } catch (error) {
+    if (error instanceof Error && (error.message.includes("circular") || error.message.includes("si mesma") || error.message.includes("não existe mais") || error.message.includes("limite máximo"))) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }

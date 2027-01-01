@@ -104,4 +104,47 @@ test("unused disabled default habits are stripped while used or enabled ones sta
   );
 });
 
+test("time-of-day habits parse, validate, format, and handle 00:00 correctly", () => {
+  const noopDuration = () => null;
+  const wake = { label: "Hora de acordar", unit: "time" as const };
+  assert.equal(parseHabitValue("07:30", wake, noopDuration), 450);
+  assert.equal(parseHabitValue("00:00", wake, noopDuration), 0);
+  assert.equal(parseHabitValue("23:59", wake, noopDuration), 1439);
+  assert.equal(parseHabitValue("7:05", wake, noopDuration), 425);
+  assert.equal(parseHabitValue("7h30", wake, noopDuration), 450);
+  assert.equal(parseHabitValue("7H", wake, noopDuration), 420);
+  assert.equal(parseHabitValue("", wake, noopDuration), null);
+  assert.equal(parseHabitValue("   ", wake, noopDuration), null);
+  for (const invalid of ["24:00", "25:10", "07:60", "-01:00", "abc"]) {
+    assert.throws(() => parseHabitValue(invalid, wake, noopDuration));
+  }
+  assert.equal(formatHabit(0, "time"), "00:00");
+  assert.equal(formatHabit(450, "time"), "07:30");
+  assert.equal(formatHabit(1439, "time"), "23:59");
+  assert.equal(formatHabitInputValue(0, "time"), "00:00");
+  assert.equal(formatHabitInputValue(450, "time"), "07:30");
+});
 
+test("time-of-day habits count 00:00 as recorded and average overall, monthly, and by weekday", () => {
+  const preferences = validatePreferences({
+    version: 1,
+    name: "Gustavo",
+    github: false,
+    habits: [{ id: "custom-sleep", label: "Hora de dormir", enabled: true, unit: "time" }],
+  });
+  const dayA: DayLite = { ...day, date: "2026-10-12", dayNumber: 1, prog: null, eng: null, pages: null, minutes: 0, studied: false, custom: { "custom-sleep": 0 } };
+  const dayB: DayLite = { ...day, date: "2026-10-19", dayNumber: 2, prog: null, eng: null, pages: null, minutes: 0, studied: false, custom: { "custom-sleep": 480 } };
+  const data = buildDashboard([dayA, dayB], [], "2026-10-19", preferences);
+  assert.equal(data.habits["custom-sleep"].studiedDays, 2);
+  assert.equal(data.habits["custom-sleep"].avgPerStudiedDay, 240);
+  assert.equal(data.months[0].values["custom-sleep"], 240);
+  // Both 2026-10-12 and 2026-10-19 are Mondays (weekday index 1)
+  const monday = data.weekday.find((w) => w.label === "seg");
+  assert.equal(monday?.values["custom-sleep"], 240);
+  assert.equal(data.habits["custom-sleep"].currentStreak, 1);
+  // Consecutive days including 00:00 preserve streak
+  const dayC: DayLite = { ...dayA, date: "2026-10-20", dayNumber: 3, custom: { "custom-sleep": 0 } };
+  const streakData = buildDashboard([dayB, dayC], [], "2026-10-20", preferences);
+  assert.equal(streakData.habits["custom-sleep"].currentStreak, 2);
+  assert.equal(streakData.overall.currentStreak, 2);
+});

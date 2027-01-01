@@ -54,7 +54,10 @@ export function HomeDashboard({ data }: { data: Dashboard }) {
   const dayHabitCount = (iso: string) => {
     const entry = byDate.get(iso);
     if (!entry) return 0;
-    return habitEntries.reduce((sum, [key]) => sum + (habitAmount(entry, key) > 0 ? 1 : 0), 0);
+    return habitEntries.reduce((sum, [key, cfg]) => {
+      if (cfg.unit === "time") return sum + (typeof entry.custom?.[key] === "number" ? 1 : 0);
+      return sum + (habitAmount(entry, key) > 0 ? 1 : 0);
+    }, 0);
   };
 
   const minutesFor = (dates: string[]) => dates.reduce((sum, date) => sum + (byDate.get(date)?.minutes ?? 0), 0);
@@ -121,16 +124,33 @@ export function HomeDashboard({ data }: { data: Dashboard }) {
             {habitEntries.map(([key, cfg]) => {
               const value = now ? habitAmount(now, key) : 0;
               const isBool = cfg.unit === "boolean";
+              const isTime = cfg.unit === "time";
               const boolRecorded = isBool && now && (now.custom?.[key] === 0 || now.custom?.[key] === 1);
-              const goal = isBool ? 1 : Math.max(1, data.habits[key]?.avgPerStudiedDay ?? 1);
-              const done = value >= goal;
+              const timeRecorded = isTime && now && typeof now.custom?.[key] === "number";
+              const goal = isBool || isTime ? 1 : Math.max(1, data.habits[key]?.avgPerStudiedDay ?? 1);
+              const done = isTime ? !!timeRecorded : value >= goal;
               const valueText = isBool
                 ? boolRecorded
                   ? cfg.format(value)
                   : "Pendente"
-                : `${value ? cfg.format(value) : "0"}`;
+                : isTime
+                  ? timeRecorded
+                    ? cfg.format(value)
+                    : "Pendente"
+                  : `${value ? cfg.format(value) : "0"}`;
+              const progressPct = isTime ? (timeRecorded ? 100 : 0) : Math.min(100, (value / goal) * 100);
+              const statusClass = done ? "done" : !isTime && value ? "progress" : "pending";
+              const statusLabel = isTime
+                ? timeRecorded
+                  ? "Registrado"
+                  : "Pendente"
+                : done
+                  ? "Concluído"
+                  : value
+                    ? "Em andamento"
+                    : "Pendente";
               return <button key={key} className="evoluo-activity" onClick={() => now ? openDay(today, key) : openNew()}>
-                <span className="evoluo-habit-icon"><Glyph name={key}/></span><span className="evoluo-habit-name">{cfg.label}</span><span className="evoluo-habit-value">{valueText}{!isBool && <> <i>/ {cfg.format(goal)}</i></>}</span><span className="evoluo-progress"><span style={{ width: `${Math.min(100, value / goal * 100)}%` }}/></span><span className={`evoluo-status ${done ? "done" : value ? "progress" : "pending"}`}><i/>{done ? "Concluído" : value ? "Em andamento" : "Pendente"}</span>
+                <span className="evoluo-habit-icon"><Glyph name={key}/></span><span className="evoluo-habit-name">{cfg.label}</span><span className="evoluo-habit-value">{valueText}{!isBool && !isTime && <> <i>/ {cfg.format(goal)}</i></>}</span><span className="evoluo-progress"><span style={{ width: `${progressPct}%` }}/></span><span className={`evoluo-status ${statusClass}`}><i/>{statusLabel}</span>
               </button>;
             })}
             {!habitEntries.length && <p className="evoluo-empty">Ative um hábito em Personalizar para acompanhar seu dia.</p>}

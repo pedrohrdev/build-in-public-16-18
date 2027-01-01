@@ -1,8 +1,9 @@
 import { loadGithub } from "@/lib/github";
 import { localToday } from "@/lib/format";
 
-// Somente leitura para o perfil configurado exclusivamente no servidor (GITHUB_USER).
-// Não aceita parâmetros do cliente para impedir abuso como proxy aberto ou enumeração de perfis.
+// Somente leitura e exclusivamente dados PÚBLICOS do perfil configurado no servidor (GITHUB_USER).
+// Não utiliza GITHUB_TOKEN, não retorna contribuições privadas e não aceita parâmetros do cliente.
+// Cache + single-flight evitam concorrência redundante na mesma instância (rate limiting distribuído requer borda/infraestrutura).
 export async function GET() {
   const data = await loadGithub(localToday());
   const status = data.error && data.commits.length === 0 && !data.contributions ? 502 : 200;

@@ -1,6 +1,7 @@
 export type HabitUnit =
   | "boolean"
   | "min"
+  | "time"
   | "pages"
   | "count"
   | "liters"
@@ -20,7 +21,7 @@ type HabitUnitMeta = {
   hint: string;
   placeholder: string;
   monthlyPlaceholder: string;
-  inputKind: "boolean" | "duration" | "integer" | "decimal";
+  inputKind: "boolean" | "duration" | "time" | "integer" | "decimal";
   max?: number;
   thresholds: [number, number, number];
   goalUnit: string;
@@ -57,6 +58,21 @@ export const HABIT_UNIT_OPTIONS: HabitUnitMeta[] = [
     goalUnit: "horas",
     totalSuffix: "de atividade registrada",
     aggregateMode: "sum",
+  },
+  {
+    id: "time",
+    label: "Horário (HH:MM)",
+    shortLabel: "Horário",
+    groupLabel: "Horários",
+    hint: "hora fixa, ex: 07:30 ou 23:15",
+    placeholder: "07:30",
+    monthlyPlaceholder: "07:30",
+    inputKind: "time",
+    max: 1439,
+    thresholds: [360, 540, 1260],
+    goalUnit: "horário",
+    totalSuffix: "média de horário",
+    aggregateMode: "avg",
   },
   {
     id: "liters",
@@ -331,6 +347,19 @@ export function parseHabitValue(
     return parsed;
   }
 
+  if (meta.inputKind === "time") {
+    const match = raw.match(/^(\d{1,2}):(\d{2})$/) ?? raw.match(/^(\d{1,2})h(\d{2})?$/i);
+    if (!match) {
+      throw new Error(`Valor inválido para ${habit.label}. Use formato HH:MM, como 07:30 ou 23:15.`);
+    }
+    const hh = Number(match[1]);
+    const mm = match[2] != null ? Number(match[2]) : 0;
+    if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+      throw new Error(`Horário inválido para ${habit.label}. Use um horário entre 00:00 e 23:59.`);
+    }
+    return hh * 60 + mm;
+  }
+
   const normalized = raw.replace(/\s+/g, "").replace(/^R\$\s*/i, "").replace(",", ".");
   const value = Number(normalized);
   const maxAllowed = meta.max ?? 10000000;
@@ -356,6 +385,12 @@ export function parseHabitValue(
 
 export function formatHabit(value: number, unit: HabitUnit) {
   if (unit === "boolean") return value >= 1 ? "Sim" : "Não";
+  if (unit === "time") {
+    const clamped = ((Math.round(value) % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
+    const mm = String(clamped % 60).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
   if (unit === "pages") return `${Math.round(value).toLocaleString("pt-BR")} pág.`;
   if (unit === "count") {
     const n = Math.round(value);
@@ -382,6 +417,7 @@ export function formatHabit(value: number, unit: HabitUnit) {
 
 export function formatHabitInputValue(amount: number, unit: HabitUnit): string {
   if (unit === "boolean") return amount >= 1 ? "1" : "";
+  if (unit === "time") return formatHabit(amount, "time");
   if (!amount) return "";
   if (unit === "min") return formatHabit(amount, "min");
   return String(Math.round(amount * 100) / 100).replace(".", ",");

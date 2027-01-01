@@ -57,11 +57,10 @@ Execute diretamente na raiz:
 A integração de commits do GitHub é opcional. Copie `.env.example` para `.env.local` se quiser configurá-la:
 
 ```dotenv
-GITHUB_TOKEN=
 GITHUB_USER=
 ```
 
-- Sem `GITHUB_TOKEN`, são consultados apenas commits públicos (sujeito ao limite da API do GitHub).
+- A rota pública `/api/github` consulta **apenas commits de repositórios públicos** e não utiliza `GITHUB_TOKEN` nem retorna contribuições privadas (sujeita ao limite público da API do GitHub).
 - O cache da API do GitHub é salvo em `data/github-cache.json` por 30 minutos (pasta ignorada pelo Git).
 
 ## Firebase

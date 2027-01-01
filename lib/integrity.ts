@@ -58,6 +58,17 @@ export function applyCustomHabitValue(
     return next;
   }
 
+  if (habit.unit === "time") {
+    if (value == null) {
+      delete next[habit.id];
+    } else if (Number.isInteger(value) && value >= 0 && value <= 1439) {
+      next[habit.id] = value;
+    } else {
+      throw new Error("Valor inválido para horário. Use um horário entre 00:00 e 23:59.");
+    }
+    return next;
+  }
+
   if (value == null || value === 0) {
     delete next[habit.id];
   } else if (Number.isFinite(value) && value > 0) {
@@ -237,4 +248,43 @@ export function computeGoalProgressUpdate(
         : goal.status;
 
   return { nextProgress, nextValue, nextStatus };
+}
+
+/* --------------------------------------------------- goal hierarchy check */
+
+export const MAX_GOAL_HIERARCHY_DEPTH = 20;
+
+// Walks the ancestor chain to prevent self-links, 2-node cycles, and deep cycles
+// (A -> B -> C -> A), bounding traversal depth against corrupted legacy records.
+export async function assertNoGoalCycle(
+  goalId: string,
+  parentGoalId: string | null,
+  getParentId: (id: string) => Promise<{ exists: boolean; parentGoalId: string | null }>,
+  maxDepth = MAX_GOAL_HIERARCHY_DEPTH,
+): Promise<void> {
+  if (!parentGoalId) return;
+  if (parentGoalId === goalId) {
+    throw new Error("Uma meta não pode ser submeta de si mesma.");
+  }
+
+  const visited = new Set<string>([goalId]);
+  let cursor: string | null = parentGoalId;
+  let depth = 0;
+
+  while (cursor) {
+    if (visited.has(cursor)) {
+      throw new Error("Não é possível criar uma relação circular entre metas.");
+    }
+    depth += 1;
+    if (depth > maxDepth) {
+      throw new Error(`Hierarquia de metas excede o limite máximo de ${maxDepth} níveis.`);
+    }
+    visited.add(cursor);
+
+    const node = await getParentId(cursor);
+    if (!node.exists) {
+      throw new Error("A meta pai selecionada não existe mais.");
+    }
+    cursor = node.parentGoalId;
+  }
 }

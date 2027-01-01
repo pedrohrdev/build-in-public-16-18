@@ -62,6 +62,19 @@ export function sanitizeGithubError(error: unknown): string {
   return "Não foi possível consultar os dados do GitHub no momento.";
 }
 
+export function buildPublicGithubCommitQuery(user: string, from: string, to: string): string {
+  return `author:${user} is:public author-date:${from}..${to}`;
+}
+
+export function isPublicGithubCacheEntry(
+  cached: { key?: unknown; contributions?: unknown } | null | undefined,
+  user: string,
+): boolean {
+  if (!cached || typeof cached.key !== "string") return false;
+  const parts = cached.key.split("|");
+  return parts.length === 4 && parts[0] === user && parts[2] === "public" && parts[3] === "v3" && cached.contributions === null;
+}
+
 export function sanitizeFirestorePath(path: string | null): string | null {
   if (!path) return null;
   // Mask user ID segment so logs preserve collection structure without exposing tenant UIDs.
