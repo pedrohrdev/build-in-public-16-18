@@ -56,6 +56,7 @@ export function Section({
   title,
   subtitle,
   color,
+  compactTop = false,
   children,
 }: {
   id: string;
@@ -63,10 +64,11 @@ export function Section({
   title: ReactNode;
   subtitle?: ReactNode;
   color?: string;
+  compactTop?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-8 py-8 md:py-10">
+    <section id={id} className={`scroll-mt-8 ${compactTop ? "pt-3 pb-8 md:pt-4 md:pb-10" : "py-8 md:py-10"}`}>
       <Reveal className="mb-5 md:mb-6">
         <div className="mb-2 flex items-center gap-2 text-xs font-medium tracking-[0.08em] text-muted">
           <span className="h-2 w-2 rounded-full" style={{ background: color ?? "var(--accent)" }} />

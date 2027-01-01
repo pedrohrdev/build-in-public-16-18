@@ -2,12 +2,12 @@
 
 import { CloudAuthScreen } from "./cloud-panels";
 import { CloudDataProvider, useCloud } from "./firebase-provider";
-import { PreferencesContext } from "./preferences-context";
-import { activeHabits } from "@/lib/preferences";
+import { PreferencesContext, useHabits } from "./preferences-context";
+import { HABIT_UNIT_META, activeHabits, type Habit, type Preferences } from "@/lib/preferences";
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildDashboard, computeExtras } from "@/lib/dashboard";
+import { buildDashboard, computeExtras, type Dashboard } from "@/lib/dashboard";
 import { CommitsSection, GithubProvider } from "./commits";
 import { OverlayProvider } from "./overlays";
 import { Fab, HabitSection } from "./sections";
@@ -55,9 +55,40 @@ const readHash = () => {
 };
 const useHash = () => useSyncExternalStore(subscribe, readHash, () => "");
 
+type HabitSubpage =
+  | { kind: "manage" }
+  | { kind: "habit"; habitId: string }
+  | { kind: "commits" };
+
+const HABIT_HASH_PREFIX = "habito/";
+
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function habitHref(habitId: string) {
+  return `#${HABIT_HASH_PREFIX}${encodeURIComponent(habitId)}`;
+}
+
 function tabOf(hash: string): TabId {
   if (TABS.some((t) => t.id === hash)) return hash as TabId;
+  if (hash.startsWith(HABIT_HASH_PREFIX)) return "habitos";
   return SECTION_TAB[hash] ?? "hoje";
+}
+
+function habitSubpageOf(hash: string, habits: Habit[], githubEnabled: boolean): HabitSubpage {
+  if (hash === "commits" && githubEnabled) return { kind: "commits" };
+  if (hash.startsWith(HABIT_HASH_PREFIX)) {
+    const id = safeDecode(hash.slice(HABIT_HASH_PREFIX.length));
+    if (habits.some((h) => h.id === id)) return { kind: "habit", habitId: id };
+    return { kind: "manage" };
+  }
+  if (habits.some((h) => h.id === hash)) return { kind: "habit", habitId: hash };
+  return { kind: "manage" };
 }
 
 function EvoluoNavIcon({ name }: { name: string }) {
@@ -77,15 +108,22 @@ function EvoluoNavIcon({ name }: { name: string }) {
 
 function AppNavigation({
   tab,
+  subpage,
+  activeList,
+  showCommits,
   onCustomize,
   onNavigate,
   settingsActive,
 }: {
   tab: TabId;
+  subpage: HabitSubpage;
+  activeList: Habit[];
+  showCommits: boolean;
   onCustomize: () => void;
   onNavigate: () => void;
   settingsActive: boolean;
 }) {
+  const habitsMeta = useHabits();
   return (
     <>
       <aside className="evoluo-sidebar" aria-label="Navegação do Evoluo">
@@ -102,22 +140,73 @@ function AppNavigation({
         <div className="evoluo-nav-caption">ACOMPANHAMENTO</div>
         <nav className="evoluo-nav" aria-label="Navegação principal">
           {TABS.map((item) => {
-            const active = !settingsActive && tab === item.id;
+            const isHabitsParent = item.id === "habitos";
+            const inHabitsSubpage = !settingsActive && tab === "habitos" && subpage.kind !== "manage";
+            const active = !settingsActive && tab === item.id && (!isHabitsParent || subpage.kind === "manage");
             return (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                onClick={onNavigate}
-                title={item.label}
-                aria-label={item.label}
-                aria-current={active ? "page" : undefined}
-                className={active ? "active" : ""}
-              >
-                <span className="evoluo-nav-icon">
-                  <EvoluoNavIcon name={item.glyph} />
-                </span>
-                {item.label}
-              </a>
+              <div key={item.id} className="evoluo-nav-group">
+                <a
+                  href={`#${item.id}`}
+                  onClick={onNavigate}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={active ? "page" : undefined}
+                  className={active ? "active" : isHabitsParent && inHabitsSubpage ? "parent-active" : ""}
+                >
+                  <span className="evoluo-nav-icon">
+                    <EvoluoNavIcon name={item.glyph} />
+                  </span>
+                  {item.label}
+                </a>
+                {isHabitsParent && (activeList.length > 0 || showCommits) && (
+                  <div className="evoluo-subnav" role="group" aria-label="Hábitos">
+                    {activeList.map((h) => {
+                      const subActive =
+                        !settingsActive &&
+                        tab === "habitos" &&
+                        subpage.kind === "habit" &&
+                        subpage.habitId === h.id;
+                      return (
+                        <a
+                          key={h.id}
+                          href={habitHref(h.id)}
+                          onClick={onNavigate}
+                          title={h.label}
+                          aria-current={subActive ? "page" : undefined}
+                          className={`evoluo-subnav-link ${subActive ? "active" : ""}`}
+                        >
+                          <span
+                            className="evoluo-subnav-dot"
+                            style={{ background: habitsMeta[h.id]?.color ?? "var(--accent)" }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{h.label}</span>
+                        </a>
+                      );
+                    })}
+                    {showCommits && (
+                      <a
+                        href="#commits"
+                        onClick={onNavigate}
+                        title="Commits"
+                        aria-current={
+                          !settingsActive && tab === "habitos" && subpage.kind === "commits" ? "page" : undefined
+                        }
+                        className={`evoluo-subnav-link ${
+                          !settingsActive && tab === "habitos" && subpage.kind === "commits" ? "active" : ""
+                        }`}
+                      >
+                        <span
+                          className="evoluo-subnav-dot"
+                          style={{ background: "#6e8fb5" }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">Commits</span>
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>
@@ -174,9 +263,18 @@ function DashboardShell({ today: serverToday }: { today: string }) {
   const all = useMemo(() => buildDashboard(days, extras, today, preferences), [days, extras, today, preferences]);
   const loggedDates = useMemo(() => new Set(days.map((d) => d.date)), [days]);
   const mainRef = useRef<HTMLElement>(null);
+  const activeList = useMemo(() => activeHabits(preferences), [preferences]);
   const hash = useHash();
   const tab = tabOf(hash);
+  const subpage = useMemo(
+    () => habitSubpageOf(hash, activeList, preferences.github),
+    [hash, activeList, preferences.github],
+  );
   const settingsActive = editing || !configured;
+  const pageKey =
+    tab === "habitos"
+      ? `habitos:${subpage.kind === "habit" ? subpage.habitId : subpage.kind}`
+      : tab;
 
   useEffect(() => {
     if (settingsActive) {
@@ -185,16 +283,22 @@ function DashboardShell({ today: serverToday }: { today: string }) {
     }
   }, [settingsActive]);
 
-  // Trocou de aba: volta ao topo. Veio de um link para uma seção: rola até ela.
+  // Trocou de aba ou subpágina: volta ao topo. Veio de um link para uma seção interna: rola até ela.
   useEffect(() => {
-    if (!hash || TABS.some((t) => t.id === hash)) {
+    if (
+      !hash ||
+      TABS.some((t) => t.id === hash) ||
+      hash.startsWith(HABIT_HASH_PREFIX) ||
+      hash === "commits" ||
+      activeList.some((h) => h.id === hash)
+    ) {
       mainRef.current?.scrollTo({ top: 0 });
       window.scrollTo({ top: 0 });
       return;
     }
     const t = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: "smooth" }), 350);
     return () => clearTimeout(t);
-  }, [hash]);
+  }, [hash, activeList]);
 
   // Recoloca o # na URL se o Next o tirou (para recarregar continuar na mesma aba)
   useEffect(() => {
@@ -242,6 +346,9 @@ function DashboardShell({ today: serverToday }: { today: string }) {
           <div className="evoluo-layout">
             <AppNavigation
               tab={tab}
+              subpage={subpage}
+              activeList={activeList}
+              showCommits={preferences.github}
               onCustomize={() => setEditing(true)}
               onNavigate={() => setEditing(false)}
               settingsActive={settingsActive}
@@ -292,7 +399,7 @@ function DashboardShell({ today: serverToday }: { today: string }) {
                 <>
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
-                      key={tab}
+                      key={pageKey}
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
@@ -302,19 +409,14 @@ function DashboardShell({ today: serverToday }: { today: string }) {
                       {tab === "mes" && <MonthTab all={all} days={all.days} extras={extras} summaries={summaries} />}
                       {tab === "ano" && <YearTab days={all.days} extras={extras} today={today} />}
                       {tab === "habitos" && (
-                        <div className="space-y-2 pt-2">
-                          <header className="evoluo-header">
-                            <div>
-                              <h1>Hábitos</h1>
-                              <p>Gerencie o que você acompanha e veja a evolução detalhada de cada área.</p>
-                            </div>
-                          </header>
-                          <HabitManager preferences={preferences} />
-                          {activeHabits(preferences).map((h) => (
-                            <HabitSection key={h.id} k={h.id} stats={all.habits[h.id]} data={all} />
-                          ))}
-                          {preferences.github && <CommitsSection today={today} loggedDates={loggedDates} />}
-                        </div>
+                        <HabitsView
+                          subpage={subpage}
+                          activeList={activeList}
+                          preferences={preferences}
+                          all={all}
+                          today={today}
+                          loggedDates={loggedDates}
+                        />
                       )}
                       {tab === "metas" && <GoalsTab today={today} />}
                     </motion.div>
@@ -334,3 +436,210 @@ function DashboardShell({ today: serverToday }: { today: string }) {
     </PreferencesContext.Provider>
   );
 }
+
+function HabitsView({
+  subpage,
+  activeList,
+  preferences,
+  all,
+  today,
+  loggedDates,
+}: {
+  subpage: HabitSubpage;
+  activeList: Habit[];
+  preferences: Preferences;
+  all: Dashboard;
+  today: string;
+  loggedDates: Set<string>;
+}) {
+  const habitsMeta = useHabits();
+  const showCommits = preferences.github;
+
+  if (subpage.kind === "habit" && all.habits[subpage.habitId]) {
+    const habitId = subpage.habitId;
+    return (
+      <div className="pt-1">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <a
+            href="#habitos"
+            className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-foreground"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Hábitos</span>
+          </a>
+          {(activeList.length > 1 || showCommits) && (
+            <nav
+              aria-label="Trocar hábito"
+              className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 min-[901px]:hidden"
+            >
+              {activeList.map((h) => {
+                const isCurrent = h.id === habitId;
+                return (
+                  <a
+                    key={h.id}
+                    href={habitHref(h.id)}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                      isCurrent
+                        ? "border-accent/60 bg-accent/15 text-foreground"
+                        : "border-border bg-card-2 text-muted hover:text-foreground"
+                    }`}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ background: habitsMeta[h.id]?.color ?? "var(--accent)" }}
+                      aria-hidden="true"
+                    />
+                    {h.label}
+                  </a>
+                );
+              })}
+              {showCommits && (
+                <a
+                  href="#commits"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card-2 px-3 py-1.5 text-xs font-medium text-muted transition hover:text-foreground"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#6e8fb5]" aria-hidden="true" />
+                  Commits
+                </a>
+              )}
+            </nav>
+          )}
+        </div>
+        <HabitSection key={habitId} k={habitId} stats={all.habits[habitId]} data={all} standalone />
+      </div>
+    );
+  }
+
+  if (subpage.kind === "commits" && showCommits) {
+    return (
+      <div className="pt-1">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <a
+            href="#habitos"
+            className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-foreground"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Hábitos</span>
+          </a>
+          {activeList.length > 0 && (
+            <nav
+              aria-label="Trocar hábito"
+              className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 min-[901px]:hidden"
+            >
+              {activeList.map((h) => (
+                <a
+                  key={h.id}
+                  href={habitHref(h.id)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card-2 px-3 py-1.5 text-xs font-medium text-muted transition hover:text-foreground"
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: habitsMeta[h.id]?.color ?? "var(--accent)" }}
+                    aria-hidden="true"
+                  />
+                  {h.label}
+                </a>
+              ))}
+              <a
+                href="#commits"
+                aria-current="page"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/60 bg-accent/15 px-3 py-1.5 text-xs font-medium text-foreground"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#6e8fb5]" aria-hidden="true" />
+                Commits
+              </a>
+            </nav>
+          )}
+        </div>
+        <CommitsSection today={today} loggedDates={loggedDates} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pt-2">
+      <header className="evoluo-header">
+        <div>
+          <h1>Hábitos</h1>
+          <p>Escolha um hábito na barra lateral ou abaixo para ver os detalhes, ou gerencie sua lista.</p>
+        </div>
+      </header>
+
+      {(activeList.length > 0 || showCommits) && (
+        <section aria-label="Atalhos dos hábitos" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {activeList.map((h) => {
+            const meta = habitsMeta[h.id];
+            const stat = all.habits[h.id];
+            const unitMeta = HABIT_UNIT_META[h.unit];
+            const isAvg = unitMeta.aggregateMode === "avg";
+            const summaryValue = stat
+              ? meta
+                ? meta.format(isAvg ? stat.avgPerStudiedDay : stat.total)
+                : ""
+              : "";
+            return (
+              <a
+                key={h.id}
+                href={habitHref(h.id)}
+                className="evoluo-panel-card group flex flex-col justify-between gap-4 p-4 transition hover:border-accent/50"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ background: meta?.color ?? "var(--accent)" }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate font-semibold text-[#f1f4f8]">{h.label}</span>
+                  </div>
+                  <span className="shrink-0 text-xs text-muted">{unitMeta.shortLabel}</span>
+                </div>
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <div className="text-lg font-semibold tabular-nums text-[#f1f4f8]">
+                      {stat && stat.studiedDays > 0 ? summaryValue : "—"}
+                    </div>
+                    <div className="text-xs text-muted">
+                      {stat
+                        ? stat.studiedDays > 0
+                          ? `${stat.studiedDays} ${stat.studiedDays === 1 ? "dia" : "dias"} · seq. ${stat.currentStreak}d`
+                          : "Sem registros ainda"
+                        : "Sem registros ainda"}
+                    </div>
+                  </div>
+                  <span className="text-xs font-medium text-muted transition group-hover:translate-x-0.5 group-hover:text-foreground">
+                    Ver →
+                  </span>
+                </div>
+              </a>
+            );
+          })}
+          {showCommits && (
+            <a
+              href="#commits"
+              className="evoluo-panel-card group flex flex-col justify-between gap-4 p-4 transition hover:border-accent/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#6e8fb5]" aria-hidden="true" />
+                  <span className="truncate font-semibold text-[#f1f4f8]">Commits</span>
+                </div>
+                <span className="shrink-0 text-xs text-muted">GitHub</span>
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div className="text-xs text-muted">Atividade pública nos seus repositórios</div>
+                <span className="text-xs font-medium text-muted transition group-hover:translate-x-0.5 group-hover:text-foreground">
+                  Ver →
+                </span>
+              </div>
+            </a>
+          )}
+        </section>
+      )}
+
+      <HabitManager preferences={preferences} />
+    </div>
+  );
+}
+

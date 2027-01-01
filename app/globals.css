@@ -164,10 +164,60 @@ body {
   background: #eef3f9;
 }
 
+.evoluo-nav-group {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
 .evoluo-nav a.active {
   background: #e7f0fb;
   color: #122841;
   font-weight: 600;
+}
+
+.evoluo-nav a.parent-active {
+  color: #122841;
+  font-weight: 600;
+}
+
+.evoluo-subnav {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  margin: 2px 0 6px 21px;
+  padding-left: 10px;
+  border-left: 1px solid #d7e1ec;
+}
+
+.evoluo-nav a.evoluo-subnav-link {
+  min-width: 0;
+  min-height: 32px;
+  overflow: hidden;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #4b6178;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.evoluo-nav a.evoluo-subnav-link:hover {
+  background: #eef3f9;
+  color: #122841;
+}
+
+.evoluo-nav a.evoluo-subnav-link.active {
+  background: #e7f0fb;
+  color: #122841;
+  font-weight: 600;
+}
+
+.evoluo-subnav-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 999px;
 }
 
 .evoluo-nav-icon {
@@ -856,7 +906,8 @@ body {
     padding: 0;
   }
   .evoluo-brand b,
-  .evoluo-nav-caption {
+  .evoluo-nav-caption,
+  .evoluo-subnav {
     display: none;
   }
   .evoluo-nav {
@@ -868,6 +919,10 @@ body {
     gap: 0;
     padding: 0;
     font-size: 0;
+  }
+  .evoluo-nav a.parent-active {
+    background: #e7f0fb;
+    color: #122841;
   }
   .evoluo-top-grid {
     grid-template-columns: 1fr;

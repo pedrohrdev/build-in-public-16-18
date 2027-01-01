@@ -143,7 +143,17 @@ export function Overview({ data }: { data: Dashboard }) {
 
 /* ------------------------------------------------------- cada hábito */
 
-export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStats; data: Dashboard }) {
+export function HabitSection({
+  k,
+  stats,
+  data,
+  standalone = false,
+}: {
+  k: HabitKey;
+  stats: HabitStats;
+  data: Dashboard;
+  standalone?: boolean;
+}) {
   const HABITS = useHabits();
   const fmt = (key: string) => HABITS[key].format;
   const extraNote = stats.extra > 0 ? `inclui ${fmt(k)(stats.extra)} de resumos mensais` : null;
@@ -162,7 +172,7 @@ export function HabitSection({ k, stats, data }: { k: HabitKey; stats: HabitStat
   const mainFormat = isMin ? formatHours : isAvg || cfg.unit === "currency" || cfg.unit === "liters" || cfg.unit === "km" ? f : (n: number) => `${Math.round(n).toLocaleString("pt-BR")}`;
 
   return (
-    <Section id={k} eyebrow={cfg.label} color={cfg.color} title={titles[k] ?? cfg.label}>
+    <Section id={k} eyebrow={cfg.label} color={cfg.color} title={titles[k] ?? cfg.label} compactTop={standalone}>
       <div className="grid gap-4 lg:grid-cols-4">
         <Card className="flex flex-col justify-between lg:row-span-2">
           <div>
